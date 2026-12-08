@@ -69,7 +69,7 @@ T16 README reconcile + e2e + final check (last)
 - [x] T4: Data shards + firewall
 - [x] T5: Checkpoint beacon
 - [x] T6: Glitchling enemy
-- [ ] T7: World 2 levels (2-1, 2-2, 2-3) + level select paging
+- [x] T7: World 2 levels (2-1, 2-2, 2-3) + level select paging
 
 ### Checkpoint B (stop and review here)
 - [ ] All five levels complete without dying on purpose; `npm run validate` clean

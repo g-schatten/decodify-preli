@@ -6,6 +6,7 @@ import { TEX } from '@/core/textures';
 import { levelHeight, levelWidth, kindForChar } from '@/data/legend';
 import { Spring } from '@/entities/Spring';
 import { Spikes } from '@/entities/Spikes';
+import { gameState } from '@/systems/GameState';
 import { tileCenter } from '@/utils/math';
 import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
@@ -159,7 +160,9 @@ export class LevelManager {
   }
 
   private spawnObjects(): void {
-    for (const spec of this.def.objects ?? []) {
+    (this.def.objects ?? []).forEach((spec, spawnId) => {
+      // Pickups collected before the last checkpoint stay collected.
+      if (gameState.collected.has(spawnId)) return;
       const world = {
         ...spec,
         x: tileCenter(spec.x, this.tileSize),
@@ -167,10 +170,11 @@ export class LevelManager {
       };
 
       const object = createEntity(this.scene, world);
-      if (!object) continue;
+      if (!object) return;
+      object.setData('spawnId', spawnId);
       this.spawned.push(object);
 
       if (spec.type === 'goal' && !this.goal) this.goal = object as Goal;
-    }
+    });
   }
 }

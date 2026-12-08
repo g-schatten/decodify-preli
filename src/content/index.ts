@@ -1,5 +1,6 @@
 import { registerEntity } from '@/core/Registry';
 import { DEFAULT_GLITCH } from '@/utils/glitch';
+import { Checkpoint } from '@/entities/Checkpoint';
 import { Coin } from '@/entities/Coin';
 import { Firewall } from '@/entities/Firewall';
 import { Shard } from '@/entities/Shard';
@@ -50,6 +51,8 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 
 registerEntity('shard', (scene, spec) => new Shard(scene, spec.x, spec.y));
 

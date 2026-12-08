@@ -1,5 +1,24 @@
 import { bus } from '@/core/EventBus';
 
+interface Snapshot {
+  coins: number;
+  score: number;
+  levelCoins: number;
+  levelShards: number;
+  collected: number[];
+}
+
+export interface Checkpoint extends Snapshot {
+  /** Spawn id of the beacon, so it shows as lit after a respawn. */
+  spawnId: number;
+  x: number;
+  y: number;
+}
+
+function emptySnapshot(): Snapshot {
+  return { coins: 0, score: 0, levelCoins: 0, levelShards: 0, collected: [] };
+}
+
 /**
  * Run state that must survive a scene restart: lives, coins, score.
  *
@@ -17,8 +36,12 @@ class GameState {
   /** Data shards collected in the current level, and how many it has. */
   levelShards = 0;
   shardsTotal = 0;
-  /** Run counters when the current level was entered; a retry rolls back to these. */
-  private levelStart = { coins: 0, score: 0 };
+  /** Spawn ids of pickups collected so far in this attempt (skipped on respawn). */
+  collected = new Set<number>();
+  /** The last checkpoint touched in the current level, if any. */
+  checkpoint?: Checkpoint;
+  /** Counters when the current level was entered; a full restart rolls back to these. */
+  private levelStart: Snapshot = emptySnapshot();
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -32,18 +55,42 @@ class GameState {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
     this.levelShards = 0;
-    this.levelStart = { coins: this.coins, score: this.score };
+    this.collected.clear();
+    this.checkpoint = undefined;
+    this.levelStart = this.snapshot();
   }
 
   /**
-   * Retry the current level after a death or restart. Coins and score earned
-   * in the failed attempt are rolled back, so restarting can't farm score.
+   * Retry the current level. Counters roll back to the last checkpoint (or the
+   * level start), so pickups from the failed attempt can't be farmed.
+   * `fromCheckpoint: false` is a full restart and forgets the checkpoint.
    */
-  retryLevel(): void {
-    this.coins = this.levelStart.coins;
-    this.score = this.levelStart.score;
-    this.levelCoins = 0;
-    this.levelShards = 0;
+  retryLevel(fromCheckpoint = true): void {
+    if (!fromCheckpoint) this.checkpoint = undefined;
+    this.restore(this.checkpoint ?? this.levelStart);
+  }
+
+  /** Record a checkpoint at pixel position x, y with the current counters. */
+  setCheckpoint(spawnId: number, x: number, y: number): void {
+    this.checkpoint = { ...this.snapshot(), spawnId, x, y };
+  }
+
+  private snapshot(): Snapshot {
+    return {
+      coins: this.coins,
+      score: this.score,
+      levelCoins: this.levelCoins,
+      levelShards: this.levelShards,
+      collected: [...this.collected],
+    };
+  }
+
+  private restore(snap: Snapshot): void {
+    this.coins = snap.coins;
+    this.score = snap.score;
+    this.levelCoins = snap.levelCoins;
+    this.levelShards = snap.levelShards;
+    this.collected = new Set(snap.collected);
     bus.emit('coins:changed', { coins: this.coins });
     bus.emit('score:changed', { score: this.score });
   }
@@ -86,7 +133,10 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
-    this.levelStart = { coins: 0, score: 0 };
+    this.levelShards = 0;
+    this.collected.clear();
+    this.checkpoint = undefined;
+    this.levelStart = emptySnapshot();
   }
 }
 

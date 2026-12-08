@@ -67,7 +67,7 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId, retry: true });
+    manager.start(SCENES.GAME, { levelId: this.levelId, retry: 'full' });
   }
 
   private quit(): void {

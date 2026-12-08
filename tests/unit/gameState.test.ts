@@ -28,4 +28,25 @@ describe('GameState', () => {
     gameState.addScore(30);
     expect(gameState.levelScore).toBe(30);
   });
+
+  it('respawns at a checkpoint with the counters and pickups it saved', () => {
+    gameState.addCoin();
+    gameState.collected.add(4);
+    gameState.setCheckpoint(9, 100, 200);
+    gameState.addCoin();
+    gameState.collected.add(5);
+    gameState.retryLevel();
+    expect(gameState.coins).toBe(1);
+    expect([...gameState.collected]).toEqual([4]);
+    expect(gameState.checkpoint?.x).toBe(100);
+  });
+
+  it('forgets the checkpoint on a full restart', () => {
+    gameState.addCoin();
+    gameState.setCheckpoint(9, 100, 200);
+    gameState.retryLevel(false);
+    expect(gameState.coins).toBe(0);
+    expect(gameState.checkpoint).toBeUndefined();
+    expect(gameState.collected.size).toBe(0);
+  });
 });

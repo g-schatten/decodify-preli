@@ -6,6 +6,7 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import type { Checkpoint } from '@/entities/Checkpoint';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
 import type { Firewall } from '@/entities/Firewall';
@@ -32,12 +33,17 @@ export interface WorldGroups {
   glitch: Phaser.Physics.Arcade.StaticGroup;
   shards: Phaser.Physics.Arcade.Group;
   firewalls: Phaser.Physics.Arcade.StaticGroup;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
   levelId?: string;
-  /** True when restarting the same level (death, `R`): rolls back the attempt's pickups. */
-  retry?: boolean;
+  /**
+   * Restarting the same level: `checkpoint` (death, `R`) respawns at the last
+   * beacon; `full` (pause menu) starts over. Either way the failed attempt's
+   * pickups are rolled back.
+   */
+  retry?: 'checkpoint' | 'full';
 }
 
 /**
@@ -75,8 +81,9 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
-    if (data.retry && gameState.currentLevelId === def.id) gameState.retryLevel();
-    else gameState.startLevel(def.id);
+    if (data.retry && gameState.currentLevelId === def.id) {
+      gameState.retryLevel(data.retry === 'checkpoint');
+    } else gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -94,13 +101,22 @@ export class GameScene extends Phaser.Scene {
       glitch: this.physics.add.staticGroup(),
       shards: this.physics.add.group({ allowGravity: false }),
       firewalls: this.physics.add.staticGroup(),
+      checkpoints: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
-    gameState.shardsTotal = this.groups.shards.getLength();
+    gameState.shardsTotal = (def.objects ?? []).filter((o) => o.type === 'shard').length;
+    if (gameState.shardsTotal > 0 && gameState.levelShards >= gameState.shardsTotal) {
+      // Respawned after the last shard: the firewall is already down.
+      this.groups.firewalls.getChildren().forEach((wall) => wall.destroy());
+    }
 
-    const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
+    const checkpoint = gameState.checkpoint;
+    for (const beacon of this.groups.checkpoints.getChildren()) {
+      if (beacon.getData('spawnId') === checkpoint?.spawnId) (beacon as Checkpoint).light(false);
+    }
+    const spawn = checkpoint ?? this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
 
     this.setupCamera();
@@ -191,6 +207,10 @@ export class GameScene extends Phaser.Scene {
       this.handleSpring(object as Spring);
     });
 
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as Checkpoint);
+    });
+
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
     });
@@ -207,7 +227,7 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished && !this.dying)
-        this.scene.restart({ levelId: this.levelDef.id, retry: true });
+        this.scene.restart({ levelId: this.levelDef.id, retry: 'checkpoint' });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -219,12 +239,14 @@ export class GameScene extends Phaser.Scene {
 
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
+    gameState.collected.add(coin.getData('spawnId') as number);
     gameState.addCoin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handleShard(shard: Shard): void {
     if (!shard.collect()) return;
+    gameState.collected.add(shard.getData('spawnId') as number);
     this.burst(shard.x, shard.y, 0x27d8ff, 10);
     if (!gameState.addShard()) return;
 
@@ -233,6 +255,14 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(220, 0.006);
     this.cameras.main.flash(220, 39, 216, 255);
     bus.emit('toast', { text: 'All shards decoded. Firewall down!' });
+  }
+
+  private handleCheckpoint(beacon: Checkpoint): void {
+    if (this.dying || !beacon.light()) return;
+    // Respawn standing on the beacon's base, not at the player's mid-jump position.
+    gameState.setCheckpoint(beacon.getData('spawnId') as number, beacon.x, beacon.y + 16);
+    this.burst(beacon.x, beacon.y - 20, 0x27d8ff, 10);
+    bus.emit('toast', { text: 'Checkpoint saved.' });
   }
 
   private handleEnemy(enemy: Enemy): void {
@@ -275,7 +305,7 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id, retry: true });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, retry: 'checkpoint' });
       else this.gameOver();
     });
   }

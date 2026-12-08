@@ -32,6 +32,7 @@ export const TEX = {
   glitchBlock: 'glitch-block',
   shard: 'shard',
   firewall: 'firewall',
+  checkpoint: 'checkpoint',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -238,6 +239,32 @@ function drawFirewall(ctx: Ctx): void {
   ctx.lineTo(16, 12);
   ctx.lineTo(24, 20);
   ctx.stroke();
+}
+
+/** Two 32×64 frames: unlit, lit. */
+function drawCheckpoint(ctx: Ctx): void {
+  for (let f = 0; f < 2; f++) {
+    const ox = f * 32;
+    const lit = f === 1;
+    // pole and base
+    ctx.fillStyle = '#3a4466';
+    ctx.fillRect(ox + 14, 14, 4, 46);
+    ctx.fillStyle = '#5b6a99';
+    rounded(ctx, ox + 6, 56, 20, 8, 2);
+    ctx.fill();
+    // beacon head
+    if (lit) {
+      ctx.fillStyle = 'rgba(39, 216, 255, 0.3)';
+      circle(ctx, ox + 16, 12, 12);
+      ctx.fill();
+    }
+    ctx.fillStyle = lit ? '#27d8ff' : '#56607e';
+    circle(ctx, ox + 16, 12, 7);
+    ctx.fill();
+    ctx.fillStyle = lit ? '#e8fbff' : '#7d88a8';
+    circle(ctx, ox + 14, 10, 2);
+    ctx.fill();
+  }
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -554,6 +581,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.glitchBlock, 32, 32, drawGlitchBlock);
   makeCanvas(scene, TEX.shard, 24, 28, drawShard);
   makeCanvas(scene, TEX.firewall, 32, 32, drawFirewall);
+  makeCanvas(scene, TEX.checkpoint, 64, 64, drawCheckpoint);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -574,6 +602,11 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  const beacon = scene.textures.get(TEX.checkpoint);
+  if (beacon.frameTotal <= 1) {
+    beacon.add(0, 0, 0, 0, 32, 64);
+    beacon.add(1, 0, 32, 0, 32, 64);
+  }
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

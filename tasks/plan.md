@@ -65,7 +65,7 @@ T16 README reconcile + e2e + final check (last)
 - [ ] `npm run check` passes; 1-1 and 1-2 still play start to finish; console clean
 
 ### Phase 2: World 2 core mechanics (highest gameplay and creativity value)
-- [ ] T3: Glitch block entity
+- [x] T3: Glitch block entity
 - [ ] T4: Data shards + firewall
 - [ ] T5: Checkpoint beacon
 - [ ] T6: Glitchling enemy

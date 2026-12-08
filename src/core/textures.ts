@@ -29,6 +29,7 @@ export const TEX = {
   circuitTop: 'circuit-top',
   circuitFill: 'circuit-fill',
   circuitOneway: 'circuit-oneway',
+  glitchBlock: 'glitch-block',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -174,6 +175,26 @@ function drawCircuitOneway(ctx: Ctx): void {
   ctx.fillRect(0, 6, 32, 2);
   ctx.fillStyle = 'rgba(39, 216, 255, 0.5)';
   for (let x = 3; x < 32; x += 8) ctx.fillRect(x, 10, 3, 1);
+}
+
+function drawGlitchBlock(ctx: Ctx): void {
+  ctx.fillStyle = '#1a0f33';
+  ctx.fillRect(0, 0, 32, 32);
+  // chromatic split edges: magenta shifted left, cyan shifted right
+  ctx.fillStyle = '#ff2e88';
+  ctx.fillRect(0, 0, 30, 2);
+  ctx.fillRect(0, 0, 2, 30);
+  ctx.fillStyle = '#27d8ff';
+  ctx.fillRect(2, 30, 30, 2);
+  ctx.fillRect(30, 2, 2, 30);
+  // corrupted scanlines
+  const rand = seededRandom(21);
+  for (let y = 5; y < 28; y += 4) {
+    const w = 6 + Math.floor(rand() * 16);
+    const x = 3 + Math.floor(rand() * (26 - w));
+    ctx.fillStyle = rand() < 0.5 ? 'rgba(255, 46, 136, 0.55)' : 'rgba(39, 216, 255, 0.55)';
+    ctx.fillRect(x, y, w, 2);
+  }
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -487,6 +508,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.circuitFill, 32, 32, drawCircuitFill);
   makeCanvas(scene, TEX.circuitTop, 32, 32, drawCircuitTop);
   makeCanvas(scene, TEX.circuitOneway, 32, 32, drawCircuitOneway);
+  makeCanvas(scene, TEX.glitchBlock, 32, 32, drawGlitchBlock);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

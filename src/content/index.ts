@@ -1,5 +1,7 @@
 import { registerEntity } from '@/core/Registry';
+import { DEFAULT_GLITCH } from '@/utils/glitch';
 import { Coin } from '@/entities/Coin';
+import { GlitchBlock } from '@/entities/GlitchBlock';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
@@ -46,6 +48,32 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+/**
+ * `glitch.block`: phases in and out. `w` places a row of blocks, each one
+ * `step` ms later than the last, so a bridge can vanish from one end to the other.
+ * Returns the first block; the rest register themselves in `groups.glitch`.
+ */
+registerEntity('glitch.block', (scene, spec) => {
+  const count = Math.max(1, Math.floor(Number(spec.w ?? 1)));
+  const step = Number(spec.step ?? 0);
+  const timing = {
+    period: Number(spec.period ?? DEFAULT_GLITCH.period),
+    offset: Number(spec.offset ?? DEFAULT_GLITCH.offset),
+    onFraction: Number(spec.onFraction ?? DEFAULT_GLITCH.onFraction),
+    warnMs: Number(spec.warnMs ?? DEFAULT_GLITCH.warnMs),
+  };
+  const size = scene.level.tileSize;
+  const blocks = Array.from(
+    { length: count },
+    (_, i) =>
+      new GlitchBlock(scene, spec.x + i * size, spec.y, {
+        ...timing,
+        offset: timing.offset + i * step,
+      }),
+  );
+  return blocks[0]!;
+});
 
 // TODO(workshop): register your NPC here (challenge 1).
 // TODO(workshop): register your enemy here (challenge 2).

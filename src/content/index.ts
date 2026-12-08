@@ -8,6 +8,7 @@ import { GlitchBlock } from '@/entities/GlitchBlock';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { Glitchling } from '@/entities/enemies/Glitchling';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -51,6 +52,11 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+/** `enemy.glitch`: teleports up to `blink` tiles (default 3) every `rest` ms (default 2400). */
+registerEntity('enemy.glitch', (scene, spec) => {
+  return new Glitchling(scene, spec.x, spec.y, Number(spec.blink ?? 3), Number(spec.rest ?? 2400));
+});
 
 registerEntity('checkpoint', (scene, spec) => new Checkpoint(scene, spec.x, spec.y));
 

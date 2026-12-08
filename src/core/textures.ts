@@ -33,6 +33,7 @@ export const TEX = {
   shard: 'shard',
   firewall: 'firewall',
   checkpoint: 'checkpoint',
+  glitchling: 'glitchling',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -264,6 +265,33 @@ function drawCheckpoint(ctx: Ctx): void {
     ctx.fillStyle = lit ? '#e8fbff' : '#7d88a8';
     circle(ctx, ox + 14, 10, 2);
     ctx.fill();
+  }
+}
+
+/** Two 32×32 walk frames of a jittery corrupted blob with one cyan eye. */
+function drawGlitchling(ctx: Ctx): void {
+  for (let f = 0; f < 2; f++) {
+    const ox = f * 32;
+    const squash = f === 1 ? 2 : 0;
+    ctx.fillStyle = '#c21f6e';
+    rounded(ctx, ox + 4, 10 + squash, 24, 20 - squash, 6);
+    ctx.fill();
+    // displaced slices: the "corruption"
+    ctx.fillStyle = '#ff2e88';
+    ctx.fillRect(ox + 2 + f * 2, 15, 12, 3);
+    ctx.fillRect(ox + 16 - f * 2, 23, 14, 3);
+    ctx.fillStyle = 'rgba(39, 216, 255, 0.8)';
+    ctx.fillRect(ox + 20 + f, 12 + squash, 8, 2);
+    // eye
+    ctx.fillStyle = '#e8fbff';
+    circle(ctx, ox + 12, 18 + squash, 5);
+    ctx.fill();
+    ctx.fillStyle = '#0a0e24';
+    ctx.fillRect(ox + 9, 17 + squash, 3, 3);
+    // feet
+    ctx.fillStyle = '#7a1146';
+    ctx.fillRect(ox + 7 + f * 2, 29, 5, 3);
+    ctx.fillRect(ox + 20 - f * 2, 29, 5, 3);
   }
 }
 
@@ -582,6 +610,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.shard, 24, 28, drawShard);
   makeCanvas(scene, TEX.firewall, 32, 32, drawFirewall);
   makeCanvas(scene, TEX.checkpoint, 64, 64, drawCheckpoint);
+  makeCanvas(scene, TEX.glitchling, 64, 32, drawGlitchling);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -602,6 +631,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.glitchling, 2, 32);
   const beacon = scene.textures.get(TEX.checkpoint);
   if (beacon.frameTotal <= 1) {
     beacon.add(0, 0, 0, 0, 32, 64);

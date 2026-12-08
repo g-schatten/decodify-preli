@@ -25,6 +25,17 @@ export function registerAnimations(scene: Phaser.Scene, spec: PlayerSpec): void 
     6,
     -1,
   );
+
+  create(
+    scene,
+    'glitchling-walk',
+    [
+      { key: TEX.glitchling, frame: 0 },
+      { key: TEX.glitchling, frame: 1 },
+    ],
+    8,
+    -1,
+  );
 }
 
 function create(

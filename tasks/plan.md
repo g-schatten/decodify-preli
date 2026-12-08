@@ -68,7 +68,7 @@ T16 README reconcile + e2e + final check (last)
 - [x] T3: Glitch block entity
 - [x] T4: Data shards + firewall
 - [x] T5: Checkpoint beacon
-- [ ] T6: Glitchling enemy
+- [x] T6: Glitchling enemy
 - [ ] T7: World 2 levels (2-1, 2-2, 2-3) + level select paging
 
 ### Checkpoint B (stop and review here)

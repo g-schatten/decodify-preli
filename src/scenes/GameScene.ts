@@ -8,6 +8,8 @@ import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import type { Firewall } from '@/entities/Firewall';
+import type { Shard } from '@/entities/Shard';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { Player } from '@/entities/Player';
@@ -28,6 +30,8 @@ export interface WorldGroups {
   hazards: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
   glitch: Phaser.Physics.Arcade.StaticGroup;
+  shards: Phaser.Physics.Arcade.Group;
+  firewalls: Phaser.Physics.Arcade.StaticGroup;
 }
 
 interface GameSceneData {
@@ -88,10 +92,13 @@ export class GameScene extends Phaser.Scene {
       hazards: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
       glitch: this.physics.add.staticGroup(),
+      shards: this.physics.add.group({ allowGravity: false }),
+      firewalls: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
+    gameState.shardsTotal = this.groups.shards.getLength();
 
     const spawn = this.level.tileToWorld(def.playerStart.x, def.playerStart.y);
     this.player = createPlayer(this, spawn.x, spawn.y);
@@ -155,15 +162,21 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.level.oneways);
     this.physics.add.collider(this.player, this.groups.platforms);
     this.physics.add.collider(this.player, this.groups.glitch);
+    this.physics.add.collider(this.player, this.groups.firewalls);
 
     this.physics.add.collider(this.groups.enemies, this.level.solids);
     this.physics.add.collider(this.groups.enemies, this.level.oneways);
     this.physics.add.collider(this.groups.enemies, this.groups.platforms);
     this.physics.add.collider(this.groups.enemies, this.groups.glitch);
+    this.physics.add.collider(this.groups.enemies, this.groups.firewalls);
     this.physics.add.collider(this.groups.enemies, this.groups.enemies);
 
     this.physics.add.overlap(this.player, this.groups.coins, (_p, object) => {
       this.handleCoin(object as Coin);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.shards, (_p, object) => {
+      this.handleShard(object as Shard);
     });
 
     this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
@@ -208,6 +221,18 @@ export class GameScene extends Phaser.Scene {
     if (!coin.collect()) return;
     gameState.addCoin();
     this.burst(coin.x, coin.y, 0xffd166, 6);
+  }
+
+  private handleShard(shard: Shard): void {
+    if (!shard.collect()) return;
+    this.burst(shard.x, shard.y, 0x27d8ff, 10);
+    if (!gameState.addShard()) return;
+
+    // Last shard: every firewall in the level dissolves.
+    for (const wall of this.groups.firewalls.getChildren()) (wall as Firewall).dissolve();
+    this.cameras.main.shake(220, 0.006);
+    this.cameras.main.flash(220, 39, 216, 255);
+    bus.emit('toast', { text: 'All shards decoded. Firewall down!' });
   }
 
   private handleEnemy(enemy: Enemy): void {

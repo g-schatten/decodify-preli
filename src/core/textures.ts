@@ -30,6 +30,8 @@ export const TEX = {
   circuitFill: 'circuit-fill',
   circuitOneway: 'circuit-oneway',
   glitchBlock: 'glitch-block',
+  shard: 'shard',
+  firewall: 'firewall',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -195,6 +197,47 @@ function drawGlitchBlock(ctx: Ctx): void {
     ctx.fillStyle = rand() < 0.5 ? 'rgba(255, 46, 136, 0.55)' : 'rgba(39, 216, 255, 0.55)';
     ctx.fillRect(x, y, w, 2);
   }
+}
+
+function drawShard(ctx: Ctx): void {
+  // a faceted diamond with a bright core
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(12, 27);
+  ctx.lineTo(2, 12);
+  ctx.closePath();
+  ctx.fillStyle = '#27d8ff';
+  ctx.fill();
+  ctx.strokeStyle = '#e8fbff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(16, 12);
+  ctx.lineTo(12, 27);
+  ctx.lineTo(8, 12);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.fill();
+  ctx.fillStyle = '#ff2e88';
+  ctx.fillRect(2, 11, 3, 2);
+}
+
+function drawFirewall(ctx: Ctx): void {
+  ctx.fillStyle = 'rgba(255, 46, 88, 0.35)';
+  ctx.fillRect(0, 0, 32, 32);
+  ctx.fillStyle = '#ff2e58';
+  ctx.fillRect(0, 0, 3, 32);
+  ctx.fillRect(29, 0, 3, 32);
+  // chevrons that scroll upward
+  ctx.strokeStyle = 'rgba(255, 200, 210, 0.8)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(8, 20);
+  ctx.lineTo(16, 12);
+  ctx.lineTo(24, 20);
+  ctx.stroke();
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -509,6 +552,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.circuitTop, 32, 32, drawCircuitTop);
   makeCanvas(scene, TEX.circuitOneway, 32, 32, drawCircuitOneway);
   makeCanvas(scene, TEX.glitchBlock, 32, 32, drawGlitchBlock);
+  makeCanvas(scene, TEX.shard, 24, 28, drawShard);
+  makeCanvas(scene, TEX.firewall, 32, 32, drawFirewall);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

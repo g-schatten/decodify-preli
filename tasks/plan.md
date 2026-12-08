@@ -66,7 +66,7 @@ T16 README reconcile + e2e + final check (last)
 
 ### Phase 2: World 2 core mechanics (highest gameplay and creativity value)
 - [x] T3: Glitch block entity
-- [ ] T4: Data shards + firewall
+- [x] T4: Data shards + firewall
 - [ ] T5: Checkpoint beacon
 - [ ] T6: Glitchling enemy
 - [ ] T7: World 2 levels (2-1, 2-2, 2-3) + level select paging

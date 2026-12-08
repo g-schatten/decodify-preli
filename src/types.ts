@@ -69,6 +69,7 @@ export interface GameEvents {
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
   'score:changed': { score: number };
+  'shards:changed': { shards: number; total: number };
   'level:started': {
     levelId: string;
     name: string;

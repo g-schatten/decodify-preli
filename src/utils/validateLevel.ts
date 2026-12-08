@@ -117,6 +117,8 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
     fail('`objects` must be an array when provided');
   } else {
     const goals: SpawnSpec[] = [];
+    let shards = 0;
+    let firewalls = 0;
     objects.forEach((object, index) => {
       if (!isRecord(object)) {
         fail(`objects[${index}] must be an object`);
@@ -134,12 +136,17 @@ export function validateLevel(raw: unknown, source = '<level>'): ValidationResul
         warn(`objects[${index}] (${object.type}) is outside the map`);
       }
       if (object.type === 'goal') goals.push(object as SpawnSpec);
+      if (object.type === 'shard') shards += 1;
+      if (object.type === 'firewall') firewalls += 1;
     });
 
     if (goals.length === 0) {
       fail('level has no `goal` object — it can never be completed');
     } else if (goals.length > 1) {
       warn(`level has ${goals.length} goals; only the first one matters`);
+    }
+    if (firewalls > 0 && shards === 0) {
+      fail('level has a `firewall` but no `shard` objects — the firewall can never open');
     }
   }
 

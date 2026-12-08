@@ -1,6 +1,8 @@
 import { registerEntity } from '@/core/Registry';
 import { DEFAULT_GLITCH } from '@/utils/glitch';
 import { Coin } from '@/entities/Coin';
+import { Firewall } from '@/entities/Firewall';
+import { Shard } from '@/entities/Shard';
 import { GlitchBlock } from '@/entities/GlitchBlock';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
@@ -48,6 +50,13 @@ registerEntity('npc.keeper', (scene, spec) => {
 });
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
+
+registerEntity('shard', (scene, spec) => new Shard(scene, spec.x, spec.y));
+
+/** `firewall`: `x, y` is the bottom tile, `h` tiles tall (default 3). */
+registerEntity('firewall', (scene, spec) => {
+  return new Firewall(scene, spec.x, spec.y, Math.max(1, Number(spec.h ?? 3)));
+});
 
 /**
  * `glitch.block`: phases in and out. `w` places a row of blocks, each one

@@ -14,6 +14,9 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Data shards collected in the current level, and how many it has. */
+  levelShards = 0;
+  shardsTotal = 0;
   /** Run counters when the current level was entered; a retry rolls back to these. */
   private levelStart = { coins: 0, score: 0 };
 
@@ -28,6 +31,7 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.levelShards = 0;
     this.levelStart = { coins: this.coins, score: this.score };
   }
 
@@ -39,6 +43,7 @@ class GameState {
     this.coins = this.levelStart.coins;
     this.score = this.levelStart.score;
     this.levelCoins = 0;
+    this.levelShards = 0;
     bus.emit('coins:changed', { coins: this.coins });
     bus.emit('score:changed', { score: this.score });
   }
@@ -53,6 +58,14 @@ class GameState {
     this.levelCoins += 1;
     this.addScore(10);
     bus.emit('coins:changed', { coins: this.coins });
+  }
+
+  /** Returns true when that was the last shard in the level. */
+  addShard(): boolean {
+    this.levelShards += 1;
+    this.addScore(50);
+    bus.emit('shards:changed', { shards: this.levelShards, total: this.shardsTotal });
+    return this.levelShards >= this.shardsTotal;
   }
 
   addScore(points: number): void {

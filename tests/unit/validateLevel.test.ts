@@ -21,6 +21,16 @@ describe('validateLevel', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('rejects a firewall with no shards to open it', () => {
+    const objects = [
+      { type: 'goal', x: 3, y: 2 },
+      { type: 'firewall', x: 2, y: 2 },
+    ];
+    expect(validateLevel(level({ objects })).errors.join('\n')).toContain('firewall');
+    objects.push({ type: 'shard', x: 1, y: 2 });
+    expect(validateLevel(level({ objects })).errors).toEqual([]);
+  });
+
   it('rejects ragged rows', () => {
     const { errors } = validateLevel(level({ map: ['#####', '#...'] }));
     expect(errors.join('\n')).toContain('all rows must match');

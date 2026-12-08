@@ -49,7 +49,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'glitch';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -58,6 +58,10 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+  /** Tile texture keys. Defaults to grass/dirt/wood. */
+  tiles?: { top: string; fill: string; oneway: string };
+  /** Backdrop silhouette style. Defaults to rolling hills. */
+  backdrop?: 'hills' | 'circuit';
 }
 
 /** Payloads for the global event bus. Add your own events here. */

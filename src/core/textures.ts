@@ -26,6 +26,9 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  circuitTop: 'circuit-top',
+  circuitFill: 'circuit-fill',
+  circuitOneway: 'circuit-oneway',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -123,6 +126,54 @@ function drawOneway(ctx: Ctx): void {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
   ctx.fillRect(6, 14, 3, 4);
   ctx.fillRect(23, 14, 3, 4);
+}
+
+/* --------------------------------------------------------- circuit tiles */
+
+function drawCircuitFill(ctx: Ctx): void {
+  ctx.fillStyle = '#141a3a';
+  ctx.fillRect(0, 0, 32, 32);
+
+  // traces: a few right-angle copper lines with vias at the ends
+  ctx.strokeStyle = 'rgba(39, 216, 255, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 10);
+  ctx.lineTo(12, 10);
+  ctx.lineTo(12, 24);
+  ctx.lineTo(32, 24);
+  ctx.moveTo(22, 0);
+  ctx.lineTo(22, 16);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(39, 216, 255, 0.55)';
+  ctx.fillRect(10, 22, 4, 4);
+  ctx.fillRect(20, 14, 4, 4);
+
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0.5, 0.5, 31, 31);
+}
+
+function drawCircuitTop(ctx: Ctx): void {
+  drawCircuitFill(ctx);
+  // bright edge strip so walkable surfaces read at a glance
+  ctx.fillStyle = '#27d8ff';
+  ctx.fillRect(0, 0, 32, 3);
+  ctx.fillStyle = 'rgba(39, 216, 255, 0.25)';
+  ctx.fillRect(0, 3, 32, 3);
+  ctx.fillStyle = '#ff2e88';
+  ctx.fillRect(4, 0, 3, 2);
+  ctx.fillRect(25, 0, 3, 2);
+}
+
+function drawCircuitOneway(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#1d2552';
+  ctx.fillRect(0, 6, 32, 7);
+  ctx.fillStyle = '#27d8ff';
+  ctx.fillRect(0, 6, 32, 2);
+  ctx.fillStyle = 'rgba(39, 216, 255, 0.5)';
+  for (let x = 3; x < 32; x += 8) ctx.fillRect(x, 10, 3, 1);
 }
 
 function drawSpike(ctx: Ctx): void {
@@ -433,6 +484,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  makeCanvas(scene, TEX.circuitFill, 32, 32, drawCircuitFill);
+  makeCanvas(scene, TEX.circuitTop, 32, 32, drawCircuitTop);
+  makeCanvas(scene, TEX.circuitOneway, 32, 32, drawCircuitOneway);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

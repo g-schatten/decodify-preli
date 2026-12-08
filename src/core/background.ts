@@ -19,6 +19,11 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
   sun.fillStyle(0xffffff, 0.3);
   sun.fillCircle(GAME.WIDTH - 150, 110, 52);
 
+  if (theme.backdrop === 'circuit') {
+    createCircuitBackdrop(scene, theme, widthPx);
+    return;
+  }
+
   const farWidth = widthPx * 0.25 + GAME.WIDTH;
   const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
   far.fillStyle(theme.hillFar, 1);
@@ -45,4 +50,55 @@ export function createBackground(scene: Phaser.Scene, theme: Theme, widthPx: num
     clouds.fillEllipse(x, y, 150, 34);
     clouds.fillEllipse(x + 50, y - 12, 100, 30);
   }
+}
+
+/** Server-rack skyline with blinking status LEDs and falling data streaks. */
+function createCircuitBackdrop(scene: Phaser.Scene, theme: Theme, widthPx: number): void {
+  let seed = 5;
+  const rand = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+
+  const farWidth = widthPx * 0.25 + GAME.WIDTH;
+  const far = scene.add.graphics().setScrollFactor(0.25).setDepth(DEPTH.hills);
+  far.fillStyle(theme.hillFar, 1);
+  for (let x = -40; x < farWidth + 200; x += 70 + rand() * 50) {
+    const h = 140 + rand() * 200;
+    far.fillRect(x, GAME.HEIGHT - h, 56, h);
+  }
+
+  const nearWidth = widthPx * 0.45 + GAME.WIDTH;
+  const near = scene.add
+    .graphics()
+    .setScrollFactor(0.45)
+    .setDepth(DEPTH.hills + 1);
+  for (let x = 0; x < nearWidth + 200; x += 110 + rand() * 60) {
+    const h = 90 + rand() * 140;
+    near.fillStyle(theme.hillNear, 1);
+    near.fillRect(x, GAME.HEIGHT - h, 80, h);
+    // status LEDs
+    for (let y = GAME.HEIGHT - h + 12; y < GAME.HEIGHT - 10; y += 18) {
+      near.fillStyle(rand() < 0.2 ? theme.accent : theme.cloud, rand() < 0.5 ? 0.55 : 0.2);
+      near.fillRect(x + 10, y, 6, 3);
+    }
+  }
+
+  // Data streaks: thin vertical lines that drift downward and wrap.
+  const streaks = scene.add.graphics().setScrollFactor(0.1).setDepth(DEPTH.clouds);
+  const cols = Array.from({ length: 26 }, () => ({
+    x: rand() * (widthPx * 0.1 + GAME.WIDTH),
+    y: rand() * GAME.HEIGHT,
+    len: 20 + rand() * 50,
+    speed: 30 + rand() * 70,
+  }));
+  const tick = (_t: number, delta: number) => {
+    streaks.clear();
+    streaks.fillStyle(theme.cloud, 0.22);
+    for (const c of cols) {
+      c.y += (c.speed * delta) / 1000;
+      if (c.y > GAME.HEIGHT) c.y = -c.len;
+      streaks.fillRect(c.x, c.y, 2, c.len);
+    }
+  };
+  // Scene event listeners survive a restart, so remove this one on shutdown.
+  scene.events.on('update', tick);
+  scene.events.once('shutdown', () => scene.events.off('update', tick));
 }

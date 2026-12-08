@@ -59,7 +59,7 @@ T16 README reconcile + e2e + final check (last)
 
 ### Phase 1: Foundation (engine correctness + new look)
 - [x] T1: Engine fixes so the existing game is fair and correct
-- [ ] T2: Glitch theme with circuit-board tileset
+- [x] T2: Glitch theme with circuit-board tileset
 
 ### Checkpoint A
 - [ ] `npm run check` passes; 1-1 and 1-2 still play start to finish; console clean

@@ -1,3 +1,4 @@
+import { TEX } from '@/core/textures';
 import type { Theme, ThemeName } from '@/types';
 
 /**
@@ -28,6 +29,16 @@ export const THEMES: Record<ThemeName, Theme> = {
     hillNear: 0x7c4f7e,
     cloud: 0xf0b8a8,
     accent: 0xe38f5c,
+  },
+  /** World 2: the corrupted build. Circuit-board tiles over a server-rack skyline. */
+  glitch: {
+    sky: 0x0a0e24,
+    hillFar: 0x151a3d,
+    hillNear: 0x1f1747,
+    cloud: 0x27d8ff,
+    accent: 0xff2e88,
+    tiles: { top: TEX.circuitTop, fill: TEX.circuitFill, oneway: TEX.circuitOneway },
+    backdrop: 'circuit',
   },
 };
 

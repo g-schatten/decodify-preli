@@ -14,7 +14,10 @@
     "test:e2e": "playwright test",
     "validate": "tsx scripts/validate-levels.ts",
     "check": "tsx scripts/verify-submission.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "coop": "node server/coop.mjs",
+    "test:coop": "node --test server/coop.test.mjs",
+    "test:expansion": "node --test verification/expansion.test.cjs"
   },
   "dependencies": {
     "phaser": "3.90.0"

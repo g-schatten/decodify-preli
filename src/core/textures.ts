@@ -78,59 +78,23 @@ function circle(ctx: Ctx, x: number, y: number, r: number): void {
 /* ------------------------------------------------------------------ tiles */
 
 function drawDirt(ctx: Ctx): void {
-  ctx.fillStyle = '#7a5230';
-  ctx.fillRect(0, 0, 32, 32);
-
-  // subtle banding so large ground masses do not look flat
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.10)';
-  ctx.fillRect(0, 22, 32, 10);
-
-  const rand = seededRandom(7);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
-  for (let i = 0; i < 9; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 10 + Math.floor(rand() * 20), 3, 2);
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  for (let i = 0; i < 5; i++) {
-    ctx.fillRect(Math.floor(rand() * 28), 4 + Math.floor(rand() * 16), 2, 2);
-  }
-
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(0.5, 0.5, 31, 31);
+  ctx.fillStyle='#162b3c';ctx.fillRect(0,0,32,32);
+  ctx.strokeStyle='#263f50';ctx.strokeRect(.5,.5,31,31);
+  ctx.fillStyle='#0d1b29';ctx.fillRect(4,5,24,22);
+  ctx.strokeStyle='#34596a';ctx.strokeRect(4.5,5.5,23,21);
+  ctx.fillStyle='#315c6b';ctx.fillRect(7,8,10,2);ctx.fillRect(16,20,9,2);
+  ctx.fillStyle='#71bcae';ctx.fillRect(25,5,2,2);ctx.fillRect(5,25,2,2);
 }
-
 function drawGrassTop(ctx: Ctx): void {
-  drawDirt(ctx);
-
-  ctx.fillStyle = '#4fae56';
-  ctx.fillRect(0, 0, 32, 9);
-  ctx.fillStyle = '#6fd272';
-  ctx.fillRect(0, 0, 32, 4);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
-  ctx.fillRect(0, 9, 32, 2);
-
-  // little blades poking down into the dirt
-  ctx.fillStyle = '#4fae56';
-  for (let i = 0; i < 4; i++) {
-    const x = 3 + i * 8;
-    ctx.fillRect(x, 9, 3, 3);
-    ctx.fillRect(x + 1, 12, 1, 2);
-  }
+  drawDirt(ctx);ctx.fillStyle='#233d4c';ctx.fillRect(0,0,32,8);
+  ctx.fillStyle='#4cbfa9';ctx.fillRect(0,0,32,3);
+  ctx.fillStyle='#9aeed7';ctx.fillRect(0,0,8,1);ctx.fillRect(16,0,8,1);
+  ctx.fillStyle='#73dfc6';ctx.fillRect(4,4,3,2);ctx.fillRect(24,4,3,2);
 }
-
 function drawOneway(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  ctx.fillStyle = '#c98a4b';
-  ctx.fillRect(0, 6, 32, 8);
-  ctx.fillStyle = '#e8ab63';
-  ctx.fillRect(0, 6, 32, 3);
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-  ctx.fillRect(0, 12, 32, 2);
-  // a hint of support so the platform reads as solid
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-  ctx.fillRect(6, 14, 3, 4);
-  ctx.fillRect(23, 14, 3, 4);
+  ctx.clearRect(0,0,32,32);ctx.fillStyle='#284456';ctx.fillRect(0,0,32,9);
+  ctx.fillStyle='#7ea7ed';ctx.fillRect(0,0,32,3);ctx.fillStyle='#94e9e0';ctx.fillRect(2,1,6,1);
+  ctx.fillStyle='#24384e';ctx.fillRect(5,9,4,4);ctx.fillRect(23,9,4,4);
 }
 
 /* --------------------------------------------------------- circuit tiles */
@@ -482,9 +446,9 @@ function drawWalker(ctx: Ctx): void {
 
 function drawHero(ctx: Ctx): void {
   const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
+  const body = '#52d7bd';
+  const bodyDark = '#21878b';
+  const scarf = '#f4b66a';
   const shoe = '#2c2f3a';
 
   const drawFrame = (index: number) => {

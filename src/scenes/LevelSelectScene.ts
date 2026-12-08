@@ -114,9 +114,9 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
+    const width = 142;
     const height = 168;
-    const gap = 34;
+    const gap = 12;
     const total = world.levels.length * width + (world.levels.length - 1) * gap;
     const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
@@ -134,18 +134,18 @@ export class LevelSelectScene extends Phaser.Scene {
     const name = this.add
       .text(0, -22, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: '17px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        wordWrap: { width: width - 14 },
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 34, best ? `best ${best.score} pts` : 'not played yet', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
+        fontSize: '10px',
         color: '#b9c9dd',
         align: 'center',
       })

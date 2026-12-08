@@ -1,3 +1,5 @@
+import { director } from '@/protocol/director';
+import { grade } from '@/protocol/model';
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
@@ -67,6 +69,15 @@ export class ResultScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
 
+    if (data.telemetry) {
+      const t = data.telemetry;
+      this.add.text(GAME.WIDTH / 2, 336, `${complete ? `GRADE ${grade(t)}  /  ` : ''}${t.seconds.toFixed(1)}s  /  ${t.deaths} deaths  /  ${t.rewires} rewires  /  ${t.secrets} memories  /  ${t.jumps} jumps`, {fontFamily:GAME.MONO,fontSize:'13px',color:'#7ef2d0'}).setOrigin(.5).setDepth(DEPTH.overlay);
+    }
+    if(complete && data.levelId==='1-5') {
+      const status=this.add.text(GAME.WIDTH/2,202,'',{fontFamily:GAME.MONO,fontSize:'13px',color:'#7ef2d0'}).setOrigin(.5).setDepth(DEPTH.overlay);
+      const refresh=()=>status.setText(`BONUS DIRECTOR: ${director.source} / ${director.plan.profile} / variant ${director.plan.variant}`);
+      refresh();this.time.addEvent({delay:250,loop:true,callback:refresh});
+    }
     if (complete && best) {
       this.add
         .text(
@@ -118,6 +129,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private startNext(levelId: string): void {
+    gameState.lives = 3;
     gameState.startLevel(levelId);
     this.scene.start(SCENES.GAME, { levelId });
   }

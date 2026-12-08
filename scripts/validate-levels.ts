@@ -1,3 +1,4 @@
+import { validateProtocol, type Protocol } from '../src/protocol/model';
 import { basename, join, relative, resolve } from 'node:path';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { validateLevel } from '../src/utils/validateLevel';
@@ -50,6 +51,8 @@ for (const file of files) {
   }
 
   const { errors, warnings } = validateLevel(raw, label);
+  const level=raw as {protocol?:Protocol;map?:string[]};
+  if(level.protocol&&level.map?.length)errors.push(...validateProtocol(level.protocol,level.map[0].length,level.map.length));
   errorCount += errors.length;
   warningCount += warnings.length;
 

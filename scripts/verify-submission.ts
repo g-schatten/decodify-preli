@@ -97,7 +97,7 @@ if (secretHits.length > 0) {
 }
 console.log('[PASS] No hardcoded API keys detected in src/.');
 
-for (const script of ['validate', 'typecheck', 'test', 'build']) {
+for (const script of ['validate', 'typecheck', 'test', 'test:coop', 'test:expansion', 'build']) {
   runNpmScript(script);
 }
 

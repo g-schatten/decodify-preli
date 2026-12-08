@@ -26,6 +26,7 @@ class InputManager {
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (event.target instanceof HTMLElement && event.target.closest('dialog')) return;
     if (CAPTURED.has(event.code)) {
       event.preventDefault();
       if (event.repeat) return;
@@ -82,6 +83,8 @@ class InputManager {
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.held.clear();
+    this.touch.left = this.touch.right = this.touch.jump = false;
   }
 
   destroy(): void {

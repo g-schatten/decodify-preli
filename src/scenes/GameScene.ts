@@ -1,3 +1,6 @@
+import { configureBonus } from '@/protocol/challenge';
+import { director } from '@/protocol/director';
+import { ProtocolSystem } from '@/protocol/ProtocolSystem';
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -59,6 +62,7 @@ export class GameScene extends Phaser.Scene {
   player!: Player;
   levelDef!: LevelDef;
 
+  private protocol?: ProtocolSystem;
   private finished = false;
   private dying = false;
   private tuning?: TuningPanel;
@@ -71,7 +75,8 @@ export class GameScene extends Phaser.Scene {
 
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
-    const def = getLevel(levelId);
+    const original = getLevel(levelId);
+    const def = original ? configureBonus(original,director.plan,director.seed) : undefined;
     if (!def) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
@@ -136,6 +141,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
+    this.protocol = def.protocol ? new ProtocolSystem(this, def.protocol, () => this.killPlayer()) : undefined;
 
     // Losing window focus mid-jump is a cheap death; pause instead.
     const onBlur = () => this.pauseGame();
@@ -143,6 +149,10 @@ export class GameScene extends Phaser.Scene {
 
     this.events.once('shutdown', () => {
       this.game.events.off(Phaser.Core.Events.BLUR, onBlur);
+      this.input.keyboard?.removeAllListeners('keydown-ESC');
+      this.input.keyboard?.removeAllListeners('keydown-P');
+      this.input.keyboard?.removeAllListeners('keydown-R');
+      this.input.keyboard?.removeAllListeners('keydown-BACKTICK');
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -159,6 +169,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    this.protocol?.update(delta);
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -298,6 +309,13 @@ export class GameScene extends Phaser.Scene {
 
   private killPlayer(): void {
     if (this.dying || this.finished) return;
+    if (this.protocol) {
+      if (this.protocol.respawn()) return;
+      this.dying = true;
+      this.player.kill();
+      this.time.delayedCall(500, () => this.gameOver());
+      return;
+    }
     this.dying = true;
 
     this.player.kill();
@@ -320,6 +338,7 @@ export class GameScene extends Phaser.Scene {
 
   private completeLevel(): void {
     if (this.finished || this.dying) return;
+    if (this.protocol && !this.protocol.canFinish()) return;
     this.finished = true;
 
     this.player.body.setVelocity(0, 0);
@@ -351,6 +370,7 @@ export class GameScene extends Phaser.Scene {
     this.finished = true;
 
     const result: RunResult = {
+      telemetry: outcome === 'complete' ? this.protocol?.finish() : this.protocol?.stats,
       outcome,
       levelId: this.levelDef.id,
       coins: gameState.coins,

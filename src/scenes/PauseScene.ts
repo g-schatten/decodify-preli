@@ -1,3 +1,4 @@
+import { gameState } from '@/systems/GameState';
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { Button } from '@/ui/Button';
@@ -63,6 +64,7 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private restart(): void {
+    gameState.startRun(this.levelId);
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);

@@ -1,3 +1,4 @@
+import type { Protocol, Telemetry } from './protocol/model';
 /**
  * Shared, framework-free types.
  *
@@ -47,6 +48,7 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  protocol?: Protocol;
 }
 
 export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'glitch';
@@ -86,6 +88,7 @@ export interface GameEvents {
 
 /** Result handed to the ResultScene. */
 export interface RunResult {
+  telemetry?: Telemetry;
   outcome: 'complete' | 'gameover';
   levelId: string;
   coins: number;

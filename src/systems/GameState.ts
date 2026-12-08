@@ -120,6 +120,13 @@ class GameState {
     bus.emit('score:changed', { score: this.score });
   }
 
+  restoreLife(): boolean {
+    if (this.lives >= 3 || this.lives <= 0) return false;
+    this.lives++;
+    bus.emit('lives:changed', { lives: this.lives });
+    return true;
+  }
+
   /** Returns true when the player still has lives left. */
   loseLife(): boolean {
     this.lives = Math.max(0, this.lives - 1);

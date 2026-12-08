@@ -29,7 +29,7 @@ export class Walker extends Enemy {
     if (level) {
       const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
       const footY = this.body.bottom + 4;
-      if (!level.isSolidAt(aheadX, footY)) this.dir *= -1;
+      if (!level.isFloorAt(aheadX, footY)) this.dir *= -1;
     }
 
     this.setVelocityX(this.dir * this.speed);

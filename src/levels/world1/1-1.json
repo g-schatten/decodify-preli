@@ -35,6 +35,18 @@
   ],
   "objects": [
     {
+      "type": "npc.keeper",
+      "x": 3,
+      "y": 14,
+      "name": "Patch",
+      "ai": "patch",
+      "lines": [
+        "Hi! I'm Patch, the build's debugger. Let's test the basics.",
+        "Jump on the purple critters. Avoid the spikes.",
+        "Weird... those blocks over the exit keep flickering."
+      ]
+    },
+    {
       "type": "coin",
       "x": 4,
       "y": 14
@@ -153,6 +165,20 @@
       "type": "goal",
       "x": 61,
       "y": 14
+    },
+    {
+      "type": "checkpoint",
+      "x": 34,
+      "y": 14
+    },
+    {
+      "type": "glitch.block",
+      "x": 60,
+      "y": 10,
+      "w": 2,
+      "period": 1700,
+      "onFraction": 0.75,
+      "warnMs": 500
     }
   ]
 }

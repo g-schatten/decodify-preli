@@ -52,7 +52,7 @@ export class Glitchling extends Enemy {
     if (this.body.blocked.left) this.dir = 1;
     if (this.body.blocked.right) this.dir = -1;
     const aheadX = this.x + this.dir * (this.body.halfWidth + 4);
-    if (level && !level.isSolidAt(aheadX, this.body.bottom + 4)) this.dir *= -1;
+    if (level && !level.isFloorAt(aheadX, this.body.bottom + 4)) this.dir *= -1;
 
     this.setVelocityX(this.dir * this.speed);
     this.setFlipX(this.dir > 0);
@@ -104,7 +104,7 @@ export class Glitchling extends Enemy {
     for (let n = this.blinkTiles; n >= 1; n--) {
       const x = this.x + this.dir * n * tile;
       if (x < tile || x > level.widthPx - tile) continue;
-      const floor = level.isSolidAt(x, footY);
+      const floor = level.isFloorAt(x, footY);
       const open = !level.isSolidAt(x, this.y) && !level.isSolidAt(x, this.body.top);
       if (floor && open) return x;
     }

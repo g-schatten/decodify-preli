@@ -38,11 +38,12 @@
       "type": "npc.keeper",
       "x": 5,
       "y": 14,
-      "name": "Keeper",
+      "name": "Patch",
+      "ai": "patch",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "Springs, lifts, save beacons. The toolkit still works.",
+        "Touch a beacon and you'll respawn there if you fall.",
+        "The corruption is spreading. Past this level, the floors start to glitch."
       ]
     },
     {
@@ -216,6 +217,11 @@
     {
       "type": "goal",
       "x": 69,
+      "y": 14
+    },
+    {
+      "type": "checkpoint",
+      "x": 29,
       "y": 14
     }
   ]

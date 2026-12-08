@@ -21,13 +21,19 @@ interface Card {
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private worldIndex = 0;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
   }
 
-  create(): void {
-    const theme = resolveTheme('meadow');
+  create(data: { world?: number; unlocked?: boolean } = {}): void {
+    // Scene instances are reused: clear last visit's cards or they stack up.
+    this.cards = [];
+    this.selected = 0;
+    this.worldIndex = Phaser.Math.Clamp(data.world ?? this.worldIndex, 0, WORLDS.length - 1);
+
+    const theme = resolveTheme(WORLDS[this.worldIndex]?.levels[0]?.theme);
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
@@ -49,27 +55,35 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    let worldIndex = 0;
-    for (const world of WORLDS) {
+    const world = WORLDS[this.worldIndex]!;
+    const paging = WORLDS.length > 1 ? `   ▲▼  ${this.worldIndex + 1} / ${WORLDS.length}` : '';
+    this.add
+      .text(GAME.WIDTH / 2, 176, `WORLD ${world.id}  ·  ${world.name.toUpperCase()}${paging}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        color: '#ffe9a8',
+      })
+      .setOrigin(0.5);
+
+    world.levels.forEach((level, localIndex) => {
+      this.createCard(world, level, localIndex, 320);
+    });
+
+    if (data.unlocked) {
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
-          fontFamily: GAME.MONO,
-          fontSize: '14px',
-          color: '#ffe9a8',
+        .text(GAME.WIDTH / 2, 438, 'All levels unlocked', {
+          fontFamily: GAME.FONT,
+          fontSize: '16px',
+          color: '#7ef2d0',
         })
         .setOrigin(0.5);
-
-      world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
-      });
-      worldIndex += 1;
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
+        '← →  select     ▲ ▼  world     ENTER  play     U  unlock all     ESC  back',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -78,11 +92,13 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-UP', () => this.page(-1));
+    this.input.keyboard?.on('keydown-DOWN', () => this.page(1));
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
       save.unlockAll(WORLDS.flatMap((w) => w.levels.map((l) => l.id)));
-      this.scene.restart();
+      this.scene.restart({ world: this.worldIndex, unlocked: true });
     });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start(SCENES.TITLE));
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
@@ -136,12 +152,17 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        fontStyle: 'bold',
-        color: unlocked ? '#7ef2d0' : '#c98a8a',
-      })
+      .text(
+        0,
+        height / 2 - 26,
+        unlocked ? 'PLAY' : `LOCKED · finish ${this.previousId(level.id)}`,
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: unlocked ? '#7ef2d0' : '#c98a8a',
+        },
+      )
       .setOrigin(0.5);
 
     const container = this.add.container(x, y, [frame, number, name, stats, badge]);
@@ -166,6 +187,18 @@ export class LevelSelectScene extends Phaser.Scene {
       card.frame.setStrokeStyle(active ? 3 : 2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.2);
       card.frame.setFillStyle(active ? 0x1f2d40 : 0x16202e, 0.94);
     });
+  }
+
+  /** The level that unlocks this one. */
+  private previousId(levelId: string): string {
+    const ids = WORLDS.flatMap((w) => w.levels.map((l) => l.id));
+    return ids[ids.indexOf(levelId) - 1] ?? '';
+  }
+
+  private page(delta: number): void {
+    const next = this.worldIndex + delta;
+    if (next < 0 || next >= WORLDS.length) return;
+    this.scene.restart({ world: next });
   }
 
   private move(delta: number): void {

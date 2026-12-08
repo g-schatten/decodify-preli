@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { save } from '@/systems/SaveManager';
+import { WORLDS } from '@/levels/worlds';
 
 /**
  * Boot: build the generated art and restore tuning, then move on.
@@ -75,6 +76,8 @@ export class PreloadScene extends Phaser.Scene {
 export class TitleScene extends Phaser.Scene {
   private resetArmed = false;
   private footer!: Phaser.GameObjects.Text;
+  private worldIndex = 0;
+  private menu?: Phaser.GameObjects.Container;
 
   constructor() {
     super(SCENES.TITLE);
@@ -117,26 +120,28 @@ export class TitleScene extends Phaser.Scene {
       ease: 'Sine.easeInOut',
     });
 
-    this.add
-      .text(centerX, 392, 'Press ENTER or tap to play', {
+    this.createWorldSelect(centerX, 372);
+
+    const playButton = this.add
+      .text(centerX, 430, '▶  PLAY', {
         fontFamily: GAME.FONT,
-        fontSize: '24px',
-        color: '#ffd166',
+        fontSize: '26px',
+        fontStyle: 'bold',
+        color: '#0b1220',
+        backgroundColor: '#ffd166',
+        padding: { x: 26, y: 8 },
       })
       .setOrigin(0.5)
-      .setShadow(0, 3, '#00000066', 6);
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.play());
+    this.tweens.add({ targets: playButton, scale: 1.05, duration: 700, yoyo: true, repeat: -1 });
 
     this.add
-      .text(
-        centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
-        {
-          fontFamily: GAME.MONO,
-          fontSize: '13px',
-          color: '#dbe7ff',
-        },
-      )
+      .text(centerX, 482, 'A / D   move      SPACE   jump      ESC   pause      ENTER   play', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#dbe7ff',
+      })
       .setOrigin(0.5);
 
     this.footer = this.add
@@ -149,12 +154,65 @@ export class TitleScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-ENTER', () => this.play());
     this.input.keyboard?.on('keydown-SPACE', () => this.play());
-    this.input.once('pointerdown', () => this.play());
     this.input.keyboard?.on('keydown-R', () => this.resetProgress());
   }
 
   private play(): void {
-    this.scene.start(SCENES.LEVEL_SELECT);
+    if (this.menu) return;
+    this.scene.start(SCENES.LEVEL_SELECT, { world: this.worldIndex });
+  }
+
+  /** A "Select world" dropdown: click to open, click an entry to choose. */
+  private createWorldSelect(x: number, y: number): void {
+    const label = (i: number) => `World ${WORLDS[i]!.id} · ${WORLDS[i]!.name}`;
+    this.add
+      .text(x - 150, y, 'SELECT WORLD', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9fb4cc',
+      })
+      .setOrigin(1, 0.5);
+    const box = this.add
+      .text(x - 136, y, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '18px',
+        color: '#ffffff',
+        backgroundColor: '#16324a',
+        padding: { x: 12, y: 6 },
+        fixedWidth: 330,
+      })
+      .setOrigin(0, 0.5)
+      .setInteractive({ useHandCursor: true });
+    const refresh = () => box.setText(`${label(this.worldIndex)}   ▾`);
+    refresh();
+
+    const close = () => {
+      this.menu?.destroy();
+      this.menu = undefined;
+    };
+    box.on('pointerdown', () => {
+      if (this.menu) return close();
+      const rows = WORLDS.map((_, i) =>
+        this.add
+          .text(0, 38 + i * 36, label(i), {
+            fontFamily: GAME.FONT,
+            fontSize: '18px',
+            color: i === this.worldIndex ? '#ffd166' : '#ffffff',
+            backgroundColor: i === this.worldIndex ? '#1f2d40' : '#0b1220',
+            padding: { x: 12, y: 6 },
+            fixedWidth: 330,
+          })
+          .setOrigin(0, 0.5)
+          .setInteractive({ useHandCursor: true })
+          .on('pointerdown', () => {
+            this.worldIndex = i;
+            refresh();
+            // Let this click finish before the menu disappears.
+            this.time.delayedCall(0, close);
+          }),
+      );
+      this.menu = this.add.container(x - 136, y, rows).setDepth(10);
+    });
   }
 
   private resetProgress(): void {

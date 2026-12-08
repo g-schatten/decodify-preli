@@ -95,7 +95,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         GAME.HEIGHT - 34,
-        '← →  select     ▲ ▼  world     ENTER  play     U  unlock all     ESC  back',
+        '← →  select        ENTER  play        U  unlock all        ESC  back',
         { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);

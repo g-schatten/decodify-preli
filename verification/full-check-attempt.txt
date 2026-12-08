@@ -1,0 +1,5 @@
+
+> decodify-starter@0.1.0 check
+> tsx scripts/verify-submission.ts
+
+sh: 1: tsx: not found

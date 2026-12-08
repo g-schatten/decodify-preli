@@ -1,126 +1,114 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+**Rewire the world. Restore the signal.**
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+Decodify is a puzzle-action platformer built on the official Decode December starter. Players manipulate a corrupted network rather than simply moving through a fixed world. Every sector introduces a different way to alter the environment: route power, record an echo, shift reality, hack enemies and disable the Core. A sixth, optional challenge uses a telemetry-driven director to select validated level variants.
 
-## Prerequisites and quickstart
+## Run locally
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Requires Node.js 22.12+ and a modern browser.
 
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
+Open the local URL printed by Vite. On Windows PowerShell, use `npm.cmd ci` and `npm.cmd run dev` if npm scripts are blocked. Press Enter twice to launch Level 1. Press `U` on level select to unlock all levels for judging.
 
-## Keep the name
+```sh
+npm run check
+npm run test:e2e
+```
 
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+For the browser tests, first run `npx playwright install chromium`. The full check verifies identity, secrets, level structure, TypeScript, unit tests and production build. For a narrower dependency-free logic check after installing TypeScript, use `node verification/verify-independent.cjs`.
+
+## Campaign
+
+| Sector | Gameplay |
+|---|---|
+| 1 — The Awakening | Learn power-bank routing, an optional moving lift and an energy bridge. |
+| 2 — Signal Lost | Power a bridge, disable a laser, hack patrol robots and unlock a gate. |
+| 3 — Echo Chamber | Record your movement, leave a looping echo on a pressure plate, then cross the gate. |
+| 4 — Reality Breach | Shift between A/B phases to cross a phase bridge and deactivate incompatible hazards. |
+| 5 — The Core | Disable three protected subsystems while avoiding telegraphed pulse attacks. |
+| 6 — Unknown Protocol | Optional seeded challenge with assisted, exploration and precision variants. |
+
+All six maps are represented as JSON data and checked for correct custom device references. The two starter levels have been substantially reworked, with four additional levels. Small pits, optional elevated routes, coins, hidden memory fragments, checkpoints and enemy encounters provide additional progression.
 
 ## Controls
 
-| Action | Keys |
-| :--- | :--- |
-| Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
-| Pause | `Esc` or `P` |
-| Restart level | `R` |
-| Unlock all levels (Level Select) | `U` |
-| Tuning panel | `~` (backtick) |
-| Erase saved progress | `R` twice on the title screen |
+| Key | Action |
+|---|---|
+| A/D or arrows | Move |
+| Space/W/Up/Z | Jump (hold for higher jump) |
+| E | Cycle the nearby terminal's available destinations |
+| Q | Start/stop recording; replay an echo (up to six seconds) |
+| F | Switch phase in Reality Breach |
+| X | Hack a robot within range for eight seconds |
+| H | Request a contextual hint; repeated hints reveal more |
+| M | Toggle assist; prevents custom hazard damage and allows checkpoint recovery |
+| G | Toggle your personal-best ghost, after completing an unassisted run |
+| V | Toggle synth audio |
+| B | Toggle adaptive Core pulse sequence in Level 5 |
+| N | Cycle the seed in Level 6 |
+| J | Enter a shared challenge code, seed or natural-language preference in Level 6 |
+| K | Restart Level 6 using the latest available director plan |
+| R | Restart the level |
+| Esc/P | Pause (Q in pause menu exits to level select) |
+| ~ | Original movement tuning panel |
+| U | Unlock every registered level on level select (judge shortcut) |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+New gameplay controls E/Q/F/X/H/M also have clickable HUD actions. Starter touch movement remains available. Echo tutorial: stand directly on the plate, press Q, remain there for a moment, then press Q again. The loop holds the plate as you move away. At bank terminals with multiple choices, the first press may power a lift; press E again to choose the bridge or laser suppression. The HUD labels each bank and its active target.
 
-## Hackathon rules and judging
+## Mechanics and systems
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+- **Signal banks:** one selected output per bank, with live visual circuit connections. Powered bridges/elevators activate; powered gates/lasers disable.
+- **Echo:** bounded movement samples replay in a non-colliding holographic copy that can hold a plate. Echo samples are independent of the personal-best ghost.
+- **Phase:** mutually exclusive physics bodies with overlap protection to avoid materializing solid barriers around the player.
+- **Robots:** Sentinel patrols, Guardian with linked shield, delayed-motion Mimic, phase-dependent Stalker, hovering Drone. Temporary hacks make robots friendly; they can disable nearby hostile robots.
+- **Boss:** three independently gated subsystems and a telegraphed pulse cycle, plus an opt-in alternate pattern.
+- **Checkpoint recovery:** custom hazards return the player to the last checkpoint without rebuilding the level, preserving solved circuits and collected fragments. Three lives are refreshed for the next stage. Assist runs do not set personal-best ghosts.
+- **Replay:** per-level timer, deaths, rewires, jump estimates, collected memories, grade, saved achievements and personal-best movement ghost. Challenge codes include seed, profile and variant for repeatability.
+- **Presentation:** generated circuit tiles, neon palette, digital skyline/parallax, contextual prompts, signal lines, particles, phase flashes, impact shake, run trails and synth motifs. Original starter movement and tuning remain intact.
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+## AI director and offline behavior
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+The game is offline by default. The director classifies play using aggregate telemetry (time, distance, deaths, rewires, hints, jumps and memories). It selects a profile and a bounded variant: assisted, exploration or precision. The optional challenge generator can change reserved platforms, optional enemies and memories, but it never changes the required bridge, gates, floor or exit. Both standard level validation and protocol-reference validation run before using the generated layout. This is structural validation, not a formal proof of reachability.
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+To enable the starter OpenAI-compatible client, copy `.env.example` to `.env.local`, configure your local server and model, and restart Vite. Never commit `.env.local` or hardcode credentials. A Vite client environment variable is visible in a browser bundle: use a local gateway or server-side proxy for private production credentials rather than deploying a secret in a static frontend.
 
-## What is in the box
-
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
-
-## Project map
-
-```text
-src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
+```env
+VITE_AI_ENABLED=true
+VITE_AI_BASE_URL=/llm/v1
+VITE_AI_API_KEY=
+VITE_AI_MODEL=auto
+FREELLMAPI_URL=http://localhost:3001
 ```
 
-## Common tasks
+At completion, the director immediately selects an offline configuration and then optionally requests a schema-constrained JSON decision. A valid online response can update the next challenge; invalid responses, missing endpoint, network failures and timeouts leave the offline plan intact. The game loop never waits for an LLM. The bonus HUD identifies its applied plan as Offline, Online AI or Shared code. `J` requests a preference-based challenge, and `K` applies the newest completed plan; the active run is never changed mid-level. `H` immediately shows an offline contextual hint and can optionally request an allowlisted hint selection from the configured model. Stale mentor responses are discarded.
 
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
+No live endpoint is required to finish the campaign. No external assets or runtime AI credentials are included.
 
-## Scripts and submission check
+## Implementation map
 
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+| File | Responsibility |
+|---|---|
+| `src/protocol/model.ts` | Pure signal, phase, grading, fallback, schema and seed logic |
+| `src/protocol/challenge.ts` | Deterministic bounded layout generation |
+| `src/protocol/director.ts` | Async LLM client orchestration, offline policy and shared codes |
+| `src/protocol/ProtocolSystem.ts` | Interactive entities, physics, replay, hazards, feedback and metrics |
+| `src/levels/world1/1-*.json` | Six campaign/challenge maps and custom protocol definitions |
+| `src/scenes/GameScene.ts` | Scene integration, collisions, checkpoints, progression |
+| `tests/unit/protocol.test.ts` | Unit tests for signal rules, offline policy and generation |
+| `tests/e2e/protocol.spec.ts` | Browser integration tests for unlock, rewiring, echo, phase and offline bonus |
 
-| Command | What it does |
-| :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
-| `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+## Credits
 
-## Deploying (optional)
+- Official Decodify starter, Decode December organizers: Phaser architecture, original sprites and movement, audio-independent starter utilities and documentation.
+- Signal expansion: original programmatic tiles, backgrounds, geometric entities, interface, synth feedback, level designs and gameplay logic created for this implementation with AI coding assistance (permitted by the competition rules).
+- Phaser 3, TypeScript, Vite and Vitest retain their respective upstream licenses.
+- No downloaded third-party art, music, fonts, API keys or `.env.local` are included.
 
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
+## Verification status
 
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+See `verification/independent-results.txt` for the checks actually run during implementation: six level schema/reference checks, five logic groups and fifteen seed/variant checks (26 groups total), plus TypeScript syntax/transpilation. The framework-free logic modules passed strict standalone TypeScript checking. The full npm install failed in the build environment with `EAI_AGAIN` for registry.npmjs.org, so the full Phaser typecheck, Vitest suite, production build and browser tests have not been executed here. Run the full check and play all six levels before submission. Live AI and offline-after-disconnect browser behavior also need a real endpoint/browser verification. The demo script is provided; no video has been recorded.

@@ -1,126 +1,139 @@
-# Decodify: Decode December Online Preliminary Starter
+# Decodify: Corrupted Sector
 
-Decodify is a 2D Phaser 3 + TypeScript platformer starter kit for the **Decode December: Online Preliminary Hackathon** (5 hours, top 50 teams qualify for the Onsite Final).
+A 2D Phaser 3 + TypeScript platformer built for the **Decode December Online Preliminary Hackathon**, on top of the Decodify starter kit.
 
-Two levels, three lives, coins, stompable enemies, springs, moving platforms, NPCs with dialogue, a level validator, and a live physics tuning panel already work out of the box. Every feature is either JSON data or a small module you can extend.
+You play a debugger sent into a game build that is being eaten by corruption. World 1 is the clean build, where your guide **Patch** teaches the basics and starts noticing blocks that flicker when they shouldn't. World 2, the **Corrupted Sector**, is where the bugs live: floors that phase in and out of existence, enemies that teleport, and firewalls that only break once you decode every data shard in the level.
 
-## Prerequisites and quickstart
+## Quickstart
 
-Install **Node 22.12+ LTS** before the hackathon starts (`node -v` to verify).
+Requires **Node 22.12+**.
 
 ```bash
 npm install
 npm run dev
 ```
 
-On Windows PowerShell, if `npm` fails with a script execution policy error, run `npm.cmd` (or use Command Prompt or Git Bash). Open the printed URL, press Enter twice, and play.
-
-## Keep the name
-
-The game must remain named **Decodify** across the title screen, browser tab (`index.html`), this README heading, and `package.json`. Change the levels, hero, story, mechanics, art, and audio, but keep the name so judging compares every team against the same baseline.
+On Windows PowerShell use `npm.cmd` if script execution is blocked. Open the printed URL, press Enter twice and play. **Judges: press `U` on Level Select to unlock every level.**
 
 ## Controls
 
 | Action | Keys |
 | :--- | :--- |
 | Move | `A` / `D` or Left / Right |
-| Jump | `Space`, `W`, `Z`, or Up |
+| Jump (hold for higher) | `Space`, `W`, `Z`, or Up |
+| Restart (from last checkpoint) | `R` |
 | Pause | `Esc` or `P` |
-| Restart level | `R` |
+| Pause menu | `Esc`/`P` resume, `R` full restart, `Q` quit to Level Select |
+| Mute / unmute sound | `M` (anywhere, remembered) |
+| Level Select | Left / Right pick a level, Up / Down switch world, Enter play |
+| Decompile a new sector (Level Select) | `G` (AI-designed when the gateway is up, seeded offline otherwise) |
 | Unlock all levels (Level Select) | `U` |
 | Tuning panel | `~` (backtick) |
 | Erase saved progress | `R` twice on the title screen |
 
-Touch devices get on-screen controls automatically. The base game ships silent on purpose; adding sound and music is [Challenge 11](docs/CHALLENGES.md#challenge-11--give-it-a-voice).
+Touch devices get on-screen controls automatically.
 
-## Hackathon rules and judging
+## Levels
 
-- **Time and cutoff:** 5 hours. The top 50 teams qualify for the Onsite Final.
-- **AI coding assistants:** Cursor, Copilot, Claude, Codex, and similar tools are allowed. Test and understand every change you submit.
-- **Originality rule:** Copying tutorial examples from [docs/CHALLENGES.md](docs/CHALLENGES.md) (`Bouncer`, `Gem`, `npc.keeper`) unchanged only meets the minimum `R3`/`R4` baseline. High Creativity scores require original mechanics, enemies, level design, or visual identity.
-- **Deliverables:** Your GitHub repository (or project folder), a **2 to 5 minute demo or explanatory video** showing your changes and gameplay, and a short change summary in your README (plus offline AI proof if you implement the AI track; a live URL is optional).
+| Level | Name | What it is about |
+| :--- | :--- | :--- |
+| 1-1 | First Steps | Movement, jumping and stomping. Patch is introduced; a pair of flickering blocks over the exit hints at what's coming. Now has a checkpoint. |
+| 1-2 | The Toolkit | Springs, a moving lift and save beacons. Patch warns that the corruption is spreading. |
+| **2-1** | **Bitstream** *(new)* | Teaches glitch blocks safely (the first gap is a shallow dip, not a pit), then over real pits. First data shards and firewall, and the first Glitchling. |
+| **2-2** | **Firewall** *(new)* | A tall vertical climb. Three shards are spread up the shaft, guarded by Glitchlings. A hidden route of six glitch blocks that vanish one after another leads to a secret shard. |
+| **2-3** | **Kernel Panic** *(new)* | The 92-tile finale. Bridges whose blocks swap in pairs, a spring up to a high glitch bridge, a moving platform over a bed of spikes, a final bridge that disappears from one end to the other, two checkpoints, and the Debugger at the end. |
 
-### Scoring rubric (100% Base + Up to 15% Bonus)
+All levels are plain JSON in `src/levels/` and pass `npm run validate`.
 
-| Criterion | Weight | What judges look for |
-| :--- | :---: | :--- |
-| Gameplay and Fun | 30% | Playable, readable, fair progression, enjoyable for a first-time player |
-| Technical Execution | 25% | Clean data-driven code, zero console errors, passes `npm run check` |
-| Creativity and Identity | 25% | Original mechanics, enemies, level ideas, art, or theme |
-| Craft and Polish | 20% | Controls, visual readability, juice, feedback, audio |
-| AI Integration (Optional Bonus) | Up to +15% | Runtime AI feature (dialogue, levels, cast) with graceful offline fallback |
+## New mechanics
 
-A strong non-AI game competes at full 100% weight. If you add AI, the game must still boot and finish with the AI gateway switched off.
+All of these are data-driven entities registered in `src/content/index.ts` and placed from level JSON:
 
-## What is in the box
+- **Glitch Block** (`glitch.block`, `src/entities/GlitchBlock.ts`): a solid block that phases in and out on a timer (`period`, `offset`, `onFraction`, `warnMs`). It jitters and flickers before it vanishes, so the timing is always readable. It never rematerialises inside the player. The timing math is pure and unit-tested (`src/utils/glitch.ts`).
+- **Data Shards + Firewall** (`shard`, `firewall`): a firewall seals the exit until every shard in the level is collected. The HUD shows `◆ 2/3`, and the wall dissolves with a shake, a flash and a sound.
+- **Checkpoint beacon** (`checkpoint`): saves your respawn point together with the coins, shards and score you had at that moment, so dying never makes you redo collected pickups and restarting can't be used to farm score.
+- **Glitchling enemy** (`enemy.glitch`, `src/entities/enemies/Glitchling.ts`): patrols, then charges with a flicker and **teleports** up to `blink` tiles ahead. It only lands on solid floor and leaves an afterimage. Stompable.
+- **Decompiled sectors**: endless extra levels from `G` on Level Select (see AI features below).
+- **Circuit-board tileset** for the glitch theme (`Theme.tiles`), so World 2 looks different from World 1.
 
-- **1-1 "First Steps"** and **1-2 "The Toolkit"**, plus `_template.json` for new levels.
-- **Procedural canvas art** in `src/core/textures.ts`, plus ready-to-load PNG examples in `public/assets/`.
-- **Live tuning panel** (`~`) to adjust gravity, jump height, and acceleration during play.
-- **Level validator** (`npm run validate`) checking ragged maps, unknown legend characters, spawns inside walls, and missing goals.
-- **Unit and E2E tests** via Vitest and Playwright (`tests/`).
-- **Optional AI seam** in `src/ai/client.ts` (`ask`, `askJson`, `askLines`, `25 s` timeout) wired through Vite's `/llm` dev proxy for FreeLLMAPI or any OpenAI-compatible `/v1` endpoint. Read [docs/AI.md](docs/AI.md) before using it.
+## Polish
+
+- **Synthesised audio** (`src/systems/Sfx.ts`): every sound is generated with WebAudio oscillators and noise, so there are no audio files. It covers jumps, landings, coins, shards, stomps, getting hurt, death, springs, checkpoints, the firewall opening, warnings before a glitch block vanishes, Glitchling teleports, jingles for level complete and game over, menus and NPC chatter. `M` mutes. The game falls back to silence if audio is unavailable.
+- **Game feel:** a brief freeze on stomps and shard pickups, landing dust, a red and cyan split-image flash on hits, death bursts, a camera that looks ahead as you run, and screen shake and flashes.
+- **HUD:** a level timer that keeps counting across deaths, a death counter, the shard counter and a `MUTED` indicator.
+- **Result screen:** time, coins, shards, score, deaths, and the best time saved for each level ("NEW BEST TIME!"). Level Select shows best times.
+- **Title screen:** glitch theme with a red and cyan glitching DECODIFY logo.
+
+## Engine fixes to the starter
+
+Bugs found in the starter and fixed:
+
+- Level Select cards stacked every time you came back to it, and pressing `U` didn't visibly unlock anything. Worlds are now paged and locked levels explain what to finish first.
+- Springs were capped by the fall-speed limit and cut short when you released jump. They now give their full launch.
+- `R`, pause or the goal could still trigger while dying or during the game-over delay, which let you keep playing with 0 lives.
+- Restarting kept the coins and score you'd collected while the coins respawned (score farming), and the level best saved the whole run's score.
+- The level manager kept the *last* goal while the validator assumed the first.
+- The HUD was drawn on top of the pause overlay, and a jump pressed while paused fired on resume.
+- The player could walk off the left or right edge of the map.
+- Walkers jittered on one-way platforms and stacked into each other instead of turning.
+- Stomp detection hurt you when you walked off a ledge onto an enemy.
+- Riding a moving platform downward jittered.
+- The level hint replayed after every death, and a new toast was cut short by the previous toast's timer.
+- On game over, Enter went to Level Select while "Try again" was highlighted.
+- NPC lines changed too fast to read.
+- The game now auto-pauses when the window loses focus. Entity factories are guarded so a bad JSON object can't crash level loading.
+
+## AI features and offline fallback
+
+Three runtime AI features. Each starts with a deterministic, authored fallback and only *upgrades* it when the model answers, so the game boots, plays and can be finished with the gateway switched off. No model call is ever awaited inside the game loop.
+
+| Feature | Online (gateway up) | Offline / bad reply |
+| :--- | :--- | :--- |
+| **Live NPC dialogue** (`src/ai/dialogue.ts`). Patch and the Debugger (`"ai": "patch" / "debugger"` in level JSON) | Lines written for *your* run: deaths on this level, what killed you, shards, time. The NPC's name gets a cyan `◆`. Cached per level and number of deaths. | The level's authored lines, plus a situational line picked from your last death cause. |
+| **Adaptive hints** (`src/ai/hints.ts`) | After 2 deaths in the same spot, the model gets an ASCII slice of the map around where you died (enemies, glitch blocks, shards marked) and gives one tip for that exact spot. The toast starts with `◆ Debugger:`. | An authored tip for that level and cause of death (pit, spike, enemy or glitch). |
+| **Decompile a Sector** (`src/ai/levelGen.ts`, `G` on Level Select) | The model acts as the *designer*: it returns JSON with a name, hint, Patch's intro lines and an ordered list of segments from a catalogue of 12 hand-built, tested chunks. The JSON is checked against a schema, retried once if bad, then stitched and checked with `validateLevel`. | A seeded offline generator picks the segments with a difficulty ramp. Unit tests build 200 seeds and require every one to pass validation. |
+
+Why segments instead of raw tiles? A model asked for raw tile maps often returns rows of different lengths, unreachable shards or impossible jumps. Letting it choose *design* (sequence, pacing, theme, writing) while the code guarantees the geometry gives variety without broken levels.
+
+**Gateway status.** On boot the game checks the gateway through a tiny dev-server endpoint (`/llm-status`, added in `vite.config.ts`). It always answers HTTP 200 with `{online}`, so an offline gateway produces **no console errors**. The title screen and the HUD show `● AI live` or `○ AI offline`. While offline, features use their fallback at once instead of waiting for a timeout, and the gateway is checked again every 20 s, so starting it mid-game is picked up. Gameplay calls time out after 8–12 s, and any failure switches to offline.
+
+**Setup.** Copy `.env.example` to `.env.local` and set `FREELLMAPI_URL`, `VITE_AI_API_KEY` and `VITE_AI_MODEL` (see [docs/AI.md](docs/AI.md)). No keys live in `src/`, and `.env.local` is gitignored. A static production build has no `/llm` proxy, so AI is simply off there and the game plays fully offline.
+
+## Credits
+
+- Base: the Decodify starter kit by Forkship (Phaser 3, TypeScript, Vite).
+- All art is procedural canvas drawing (`src/core/textures.ts`). The circuit tiles, glitch blocks, shards, firewall, checkpoint and Glitchling are new.
+- All audio is synthesised at runtime (`src/systems/Sfx.ts`). No third-party sound or music assets.
+- Level design, mechanics and polish by our team, with help from AI coding assistants (Claude Code).
 
 ## Project map
 
 ```text
 src/
-  main.ts                 Phaser config + scene list
-  types.ts                shared, Phaser-free data types
-  ai/client.ts            optional OpenAI-compatible client (unused by default)
-  config/                 game size, depth, physics tuning, themes
-  core/                   event bus, entity registry, procedural art, animations
-  content/                hero spec + custom entity registrations
-  data/legend.ts          map character -> tile kind rules
-  entities/               Player, Enemy, Walker, Coin, Npc, Goal, MovingPlatform
-  levels/                 worlds.ts + world1/*.json
-  scenes/                 Boot, Title, LevelSelect, Game, HUD, Pause, Result
-  systems/                input, save, run state, level builder
-  ui/                     Button, TuningPanel, TouchControls
-  utils/                  math, level validation
-public/
-  assets/                 custom character PNGs
-  audio/                  optional sound files (Challenge 11)
-scripts/
-  validate-levels.ts      level JSON validator
-  verify-submission.ts    one-command pre-submission check (npm run check)
-docs/                     CHALLENGES.md, CHARACTERS.md, AI.md, EXTENDING.md, LEVEL_FORMAT.md, TUNING.md, ASSETS.md, Decodify_Problem_Statement.pdf
+  ai/                     client (timeouts, JSON/line parsing), status probe,
+                          live dialogue, adaptive hints, sector generator
+  config/                 game size, physics tuning, themes (meadow, dusk, glitch)
+  content/index.ts        entity registrations used by level JSON
+  core/                   event bus, registry, procedural textures, background
+  entities/               Player, enemies (Walker, Glitchling), GlitchBlock, DataShard,
+                          Firewall, Checkpoint, Coin, Spring, MovingPlatform, Npc, Goal
+  levels/                 worlds.ts, world1/*.json, world2/*.json
+  scenes/                 Boot/Title, LevelSelect, Game, HUD, Pause, Result
+  systems/                GameState, LevelManager, SaveManager, InputManager, Sfx
+  utils/                  math, glitch timing, time formatting, level validation
+tests/unit/               Vitest: game state, glitch timing, save, registry, validation, format,
+                          AI parsing, hint logic, generator validity (200 seeds)
 ```
 
-## Common tasks
-
-| I want to... | Do this |
-| :--- | :--- |
-| Draw a character | Put art in `public/assets/`, load in `PreloadScene`, point a texture key at it |
-| Change the hero's look | Draw a 256x32 sheet and point `PLAYER_SPEC.texture` at it |
-| Change how the hero moves | Subclass `Player` and return it from `createPlayer` |
-| Add an NPC | Add `"type": "npc.keeper"` in level JSON, or register a type in `src/content/index.ts` |
-| Add an enemy | Copy `Walker`, change `tick()`, register in `src/content/index.ts` |
-| Add a level | Copy `_template.json`, import and add it in `src/levels/worlds.ts` |
-| Change physics feel | Press `~` and tune live, then copy values into `src/config/physics.ts` |
-| Add sound | Follow [CHALLENGES.md](docs/CHALLENGES.md#challenge-11--give-it-a-voice) |
-| Add runtime AI (Bonus) | Follow [docs/AI.md](docs/AI.md) |
-
-## Scripts and submission check
-
-Run `npm run check` before submitting. It verifies that the `Decodify` name is intact, checks `src/` for hardcoded API keys, and runs `validate`, `typecheck`, `test`, and `build`.
+## Scripts
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run dev` | Start Vite dev server with hot reload |
-| `npm run check` | Run Decodify identity check, secret scan, `validate`, `typecheck`, `test`, and `build` |
-| `npm run build` | Type-check and build static files into `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run typecheck` | Run `tsc --noEmit` |
-| `npm test` | Run Vitest unit tests |
-| `npm run test:e2e` | Run Playwright smoke test (`npx playwright install chromium` once) |
+| `npm run dev` | Start the Vite dev server |
+| `npm run check` | Decodify identity check, secret scan, `validate`, `typecheck`, `test`, `build` |
 | `npm run validate` | Validate every level JSON |
-| `npm run format` | Run Prettier across the project |
+| `npm test` | Run the unit tests |
+| `npm run build` | Type-check and build into `dist/` |
+| `npm run test:e2e` | Playwright smoke test (`npx playwright install chromium` once) |
 
-## Deploying (optional)
-
-`vite.config.ts` sets `base: './'`, so `dist/` works on Vercel, Netlify, or GitHub Pages. Never commit `.env.local` or put real provider keys in `VITE_` variables.
-
-## Note for organizers and judges
-
-Read [docs/Decodify_Problem_Statement.pdf](docs/Decodify_Problem_Statement.pdf) and [docs/CHALLENGES.md](docs/CHALLENGES.md) before kickoff. On Level Select, press **`U`** to unlock every level in a team's build immediately so you can reach custom levels in seconds.
+`npm run check` passes on this build.

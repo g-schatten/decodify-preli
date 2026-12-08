@@ -56,14 +56,26 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const world = WORLDS[this.worldIndex]!;
-    const paging = WORLDS.length > 1 ? `   ▲▼  ${this.worldIndex + 1} / ${WORLDS.length}` : '';
-    this.add
-      .text(GAME.WIDTH / 2, 176, `WORLD ${world.id}  ·  ${world.name.toUpperCase()}${paging}`, {
-        fontFamily: GAME.MONO,
-        fontSize: '15px',
-        color: '#ffe9a8',
-      })
-      .setOrigin(0.5);
+    // One clickable tab per world, so World 2 is visible without knowing the ▲▼ keys.
+    const tabWidth = 300;
+    WORLDS.forEach((w, i) => {
+      const active = i === this.worldIndex;
+      const x = GAME.WIDTH / 2 + (i - (WORLDS.length - 1) / 2) * (tabWidth + 16);
+      this.add
+        .rectangle(x, 176, tabWidth, 34, active ? 0x1f2d40 : 0x0b1220, active ? 0.95 : 0.7)
+        .setStrokeStyle(2, active ? 0xffd166 : 0xffffff, active ? 0.95 : 0.25)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => {
+          if (!active) this.scene.restart({ world: i });
+        });
+      this.add
+        .text(x, 176, `WORLD ${w.id} · ${w.name.toUpperCase()}`, {
+          fontFamily: GAME.MONO,
+          fontSize: '14px',
+          color: active ? '#ffe9a8' : '#9fb4cc',
+        })
+        .setOrigin(0.5);
+    });
 
     world.levels.forEach((level, localIndex) => {
       this.createCard(world, level, localIndex, 320);

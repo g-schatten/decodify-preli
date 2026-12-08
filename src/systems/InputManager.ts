@@ -28,7 +28,9 @@ class InputManager {
   private onKeyDown = (event: KeyboardEvent): void => {
     if (event.target instanceof HTMLElement && event.target.closest('dialog')) return;
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
+      // No preventDefault here: Phaser ignores already-handled events, which
+      // silently broke arrow keys and Space in menus. The page can't scroll
+      // anyway (body has overflow: hidden).
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -37,7 +39,6 @@ class InputManager {
 
   private onKeyUp = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
       this.held.delete(event.code);
     }
   };

@@ -147,3 +147,13 @@ New data-driven entities (registered in `src/content/index.ts`):
 - **Glitchling** (`enemy.glitch`): patrols, flickers, then teleports up to `blink` tiles ahead, only onto safe floor.
 
 Engine fixes: input locked while dying, no score farming on retry, map edges are walls, pause overlay above the HUD, auto-pause on focus loss, enemies patrol one-way platforms.
+
+## Deploy on Render
+
+`render.yaml` is a ready Blueprint: one Node web service that builds the game and serves it together with the co-op API.
+
+1. Push this repo to GitHub.
+2. In Render, choose **New → Blueprint** and pick the repo. It reads `render.yaml`.
+3. Build runs `npm ci --include=dev && npm run build`; start runs `npm run coop`, which listens on Render's `PORT`.
+
+Co-op rooms live in server memory, so they reset when the service restarts or the free instance sleeps. Solo play never needs the server. Co-op covers stages 1–5: both players must reach the exit, then the room moves both of them to the next stage together.

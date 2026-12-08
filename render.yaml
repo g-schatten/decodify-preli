@@ -1,0 +1,12 @@
+# Render Blueprint: one web service serves the built game and the co-op API.
+services:
+  - type: web
+    name: decodify
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run coop
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
+import { audioPrefs } from '@/expansion/music';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { TouchControls } from '@/ui/TouchControls';
@@ -31,9 +32,14 @@ export class HudScene extends Phaser.Scene {
     const level = getLevel(this.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+      .rectangle(0, 0, GAME.WIDTH, 54, 0x070d18, 0.82)
       .setOrigin(0)
       .setScrollFactor(0)
+      .setDepth(DEPTH.hud - 1);
+    // Thin accent line so the bar reads as a frame, not a smudge.
+    this.add
+      .rectangle(0, 53, GAME.WIDTH, 1, 0x27d8ff, 0.45)
+      .setOrigin(0)
       .setDepth(DEPTH.hud - 1);
 
     this.add.image(30, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
@@ -54,17 +60,18 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
+      .text(GAME.WIDTH / 2, 27, level ? `${level.id}  ·  ${level.name}` : '', {
         fontFamily: GAME.FONT,
-        fontSize: '17px',
+        fontSize: '18px',
+        fontStyle: 'bold',
         color: '#ffffff',
       })
-      .setOrigin(0.5, 0)
+      .setOrigin(0.5, 0.5)
       .setDepth(DEPTH.hud)
       .setShadow(0, 2, '#00000088', 3);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 62, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
+      .text(GAME.WIDTH - 128, 27, '', { fontFamily: GAME.FONT, fontSize: '20px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
@@ -78,6 +85,25 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.pauseGame());
+
+    // Music switch: click it or press V. The setting is saved and applies to every level.
+    const musicButton = this.add
+      .text(GAME.WIDTH - 62, 27, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#ffffff',
+        backgroundColor: '#16324a',
+        padding: { x: 7, y: 4 },
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => audioPrefs.toggle());
+    const showMusic = (muted: boolean) =>
+      musicButton.setText(muted ? '♪ OFF' : '♪ ON').setColor(muted ? '#8a97ab' : '#7ef2d0');
+    showMusic(audioPrefs.muted);
+    this.unsubscribers.push(audioPrefs.on(showMusic));
+    this.input.keyboard?.on('keydown-V', () => audioPrefs.toggle());
 
     this.toast = this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {

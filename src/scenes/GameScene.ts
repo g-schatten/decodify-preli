@@ -1,6 +1,7 @@
 import { configureBonus } from '@/protocol/challenge';
 import { director } from '@/protocol/director';
 import { ProtocolSystem } from '@/protocol/ProtocolSystem';
+import { CampaignMusic } from '@/expansion/music';
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -76,7 +77,7 @@ export class GameScene extends Phaser.Scene {
   create(data: GameSceneData): void {
     const levelId = data.levelId ?? gameState.currentLevelId;
     const original = getLevel(levelId);
-    const def = original ? configureBonus(original,director.plan,director.seed) : undefined;
+    const def = original ? configureBonus(original, director.plan, director.seed) : undefined;
     if (!def) {
       this.scene.start(SCENES.LEVEL_SELECT);
       return;
@@ -141,7 +142,14 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.bindKeys();
-    this.protocol = def.protocol ? new ProtocolSystem(this, def.protocol, () => this.killPlayer()) : undefined;
+    this.protocol = def.protocol
+      ? new ProtocolSystem(this, def.protocol, () => this.killPlayer())
+      : undefined;
+    if (!this.protocol) {
+      // Levels without the protocol layer still get the soundtrack; ProtocolSystem owns its own.
+      const music = new CampaignMusic(false);
+      this.events.once('shutdown', () => music.stop());
+    }
 
     // Losing window focus mid-jump is a cheap death; pause instead.
     const onBlur = () => this.pauseGame();
@@ -344,6 +352,41 @@ export class GameScene extends Phaser.Scene {
     this.player.body.setVelocity(0, 0);
     this.player.body.enable = false;
 
+    if (this.protocol?.coopActive) {
+      // Co-op: both players must reach the exit. The room advances both of us together.
+      this.protocol.coopFinish();
+      const watch = this.time.addEvent({
+        delay: 500,
+        loop: true,
+        callback: () => {
+          // Partner link lost while waiting: finish solo rather than hang at the exit.
+          if (this.protocol?.coopActive) return;
+          watch.remove();
+          this.celebrateAndFinish();
+        },
+      });
+      return;
+    }
+    this.celebrateAndFinish();
+  }
+
+  /**
+   * The co-op room moved on: both players reached the exit. Record this clear,
+   * then load the next stage together, or show results after the last one.
+   */
+  coopAdvance(nextLevelId: string, campaignComplete: boolean): void {
+    if (campaignComplete) {
+      this.celebrateAndFinish();
+      return;
+    }
+    this.recordClear();
+    this.protocol?.finish();
+    this.cameras.main.flash(180, 255, 255, 255);
+    gameState.startLevel(nextLevelId);
+    this.time.delayedCall(450, () => this.scene.restart({ levelId: nextLevelId }));
+  }
+
+  private recordClear(): void {
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
       score: gameState.levelScore,
@@ -358,6 +401,10 @@ export class GameScene extends Phaser.Scene {
       score: gameState.score,
       lives: gameState.lives,
     });
+  }
+
+  private celebrateAndFinish(): void {
+    this.recordClear();
 
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);

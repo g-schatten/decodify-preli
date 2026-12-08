@@ -1,8 +1,31 @@
+const MUTE_KEY = 'decodify.audio.muted';
+let mutedPref = (() => {
+    try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+})();
+const listeners = new Set<(muted: boolean) => void>();
+
+/** Global, persisted audio switch shared by every level, the HUD button and the V key. */
+export const audioPrefs = {
+    get muted(): boolean { return mutedPref; },
+    toggle(): boolean {
+        mutedPref = !mutedPref;
+        try { localStorage.setItem(MUTE_KEY, mutedPref ? '1' : '0'); } catch { /* private mode: session only */ }
+        listeners.forEach((fn) => fn(mutedPref));
+        return mutedPref;
+    },
+    /** Subscribe to changes; returns the unsubscribe function. */
+    on(fn: (muted: boolean) => void): () => void {
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+    },
+};
+
 /** Optional MP3 soundtrack. Retry playback on real browser user gestures. */
 export class CampaignMusic {
     private readonly audio = new Audio();
-    private muted = false;
+    private muted = audioPrefs.muted;
     private disposed = false;
+    private off: () => void;
     private pending = false;
     private unavailable = false;
     private track: string;
@@ -13,6 +36,8 @@ export class CampaignMusic {
         this.audio.loop = true;
         this.audio.preload = 'auto';
         this.audio.volume = 0.45;
+        this.audio.muted = this.muted;
+        this.off = audioPrefs.on((muted) => this.apply(muted));
         this.audio.addEventListener('error', this.onError);
         this.setTrack(this.track);
         window.addEventListener('keydown', this.onGesture, true);
@@ -66,17 +91,21 @@ export class CampaignMusic {
     }
 
     toggle(): boolean {
-        this.muted = !this.muted;
-        this.audio.muted = this.muted;
-        if (this.muted) this.audio.pause();
+        return audioPrefs.toggle();
+    }
+
+    private apply(muted: boolean): void {
+        this.muted = muted;
+        this.audio.muted = muted;
+        if (muted) this.audio.pause();
         else this.start();
-        return this.muted;
     }
 
     stop(): void {
         if (this.disposed) return;
         this.disposed = true;
         this.generation++;
+        this.off();
         window.removeEventListener('keydown', this.onGesture, true);
         window.removeEventListener('pointerdown', this.onGesture, true);
         window.removeEventListener('pointerup', this.onGesture, true);

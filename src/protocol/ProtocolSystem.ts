@@ -3,11 +3,11 @@ import { progression, type Item } from '@/expansion/progression';
 import { CoopClient } from '@/expansion/coop';
 import { createBrain, think, type Brain } from '@/expansion/opponents';
 import { openPanel } from '@/expansion/panel';
-import { CampaignMusic } from '@/expansion/music';
+import { CampaignMusic, audioPrefs } from '@/expansion/music';
 import { input } from '@/systems/InputManager';
 import Phaser from 'phaser';
 import type { GameScene } from '@/scenes/GameScene';
-import { GAME } from '@/config/game';
+import { GAME, SCENES } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { bus } from '@/core/EventBus';
 import { gameState } from '@/systems/GameState';
@@ -102,7 +102,6 @@ export class ProtocolSystem {
     private lastSample = 0;
     private cooldown = 0;
     private lastTone = 0;
-    private muted = false;
     private musicStep = 0;
     private usedAssist = false;
     private mentorToken = 0;
@@ -165,13 +164,14 @@ export class ProtocolSystem {
             for(const r of this.robots){const bot=snap.bots[r.index];if(!this.coop.pending('disable',r.index)){const was=r.disabled;r.disabled=!!bot?.disabled;r.body.setVisible(!r.disabled);r.eye.setVisible(!r.disabled);if(r.disabled&&!was)this.robotLoot(r);}if(!this.coop.pending('hack',r.index))r.hackedUntil=this.stats.seconds+Math.max(0,((bot?.hackUntil??0)-snap.serverTime)/1000);if(!this.coop.pending('stun',r.index))r.stunUntil=this.stats.seconds+Math.max(0,((bot?.stunUntil??0)-snap.serverTime)/1000);}
 
         }, msg=>this.toast(msg));
-        this.expansionHud = scene.add.text(16, GAME.HEIGHT - 52, '', {fontFamily:GAME.MONO,fontSize:'12px',color:'#f8d89a',backgroundColor:'#071523e8',padding:{x:8,y:4}}).setScrollFactor(0).setDepth(91);
+        scene.add.rectangle(0, 54, GAME.WIDTH, 22, 0x050b14, 0.72).setOrigin(0).setScrollFactor(0).setDepth(89);
+        this.expansionHud = scene.add.text(GAME.WIDTH - 12, 65, '', {fontFamily:GAME.MONO,fontSize:'11px',color:'#f8d89a'}).setOrigin(1, .5).setScrollFactor(0).setDepth(91);
         this.checkpoint = { x: p.x, y: p.y };
         this.lastX = p.x;
         this.phaseEnabled = spec.devices.some(d => d.phase !== undefined);
         this.graphics = scene.add.graphics().setDepth(3);
         this.trail = scene.add.graphics().setDepth(29);
-        this.overlay = scene.add.text(16, 60, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#b5fbe9', backgroundColor: '#071523e8', padding: { x: 10, y: 6 } }).setScrollFactor(0).setDepth(90);
+        this.overlay = scene.add.text(12, 65, '', { fontFamily: GAME.MONO, fontSize: '11px', color: '#b5fbe9' }).setOrigin(0, .5).setScrollFactor(0).setDepth(90);
         this.prompt = scene.add.text(GAME.WIDTH / 2, 104, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#f5e6af', backgroundColor: '#091520e8', padding: { x: 10, y: 6 }, align: 'center' }).setOrigin(.5, 0).setScrollFactor(0).setDepth(90);
         this.echo = scene.add.sprite(0, 0, p.texture.key, 0).setTint(0x51d9ff).setAlpha(.65).setDepth(29).setVisible(false);
         this.ghost = scene.add.sprite(0, 0, p.texture.key, 0).setTint(0xf7bd6f).setAlpha(.35).setDepth(28).setVisible(false);
@@ -243,7 +243,6 @@ export class ProtocolSystem {
             this.adaptiveBoss = !this.adaptiveBoss;
             this.toast(`Adaptive Core pattern ${this.adaptiveBoss ? 'on' : 'off'} / ${this.planSource}`);
         } });
-        this.bind('V', () => this.toggleMusic());
         this.bind('T', () => this.showPanel('skills'));
         this.bind('I', () => this.showPanel('inventory'));
         this.bind('O', () => this.showPanel('coop'));
@@ -256,10 +255,21 @@ export class ProtocolSystem {
         scene.input.keyboard?.on('keydown',archiveKey);
         // Pointer controls complement the starter touch movement controls.
         const actions = [['E', 'WIRE'], ['Q', 'ECHO'], ['F', 'PHASE'], ['X', 'HACK'], ['H', 'HINT'], ['M', 'ASSIST'], ['T','SKILLS'], ['I','BAG'], ['O','CO-OP'], ['SEMICOLON','SCAN']];
-        actions.forEach(([key, label], i) => scene.add.text(948, 60 + i * 25, `${key === 'SEMICOLON' ? ';' : key} ${label}`, { fontFamily: GAME.MONO, fontSize: '11px', color: '#b5fbe9', backgroundColor: '#071523cc', padding: { x: 6, y: 3 } }).setOrigin(1, 0).setScrollFactor(0).setDepth(90).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.keyHandlers.find(([k]) => k === key)?.[1]()));
+        scene.add.rectangle(0, GAME.HEIGHT - 24, GAME.WIDTH, 24, 0x050b14, 0.72).setOrigin(0).setScrollFactor(0).setDepth(89);
+        let actionX = 10;
+        for (const [key, label] of actions) {
+            const chip = scene.add.text(actionX, GAME.HEIGHT - 12, `${key === 'SEMICOLON' ? ';' : key} ${label}`, { fontFamily: GAME.MONO, fontSize: '11px', color: '#b5fbe9', backgroundColor: '#0e2a38', padding: { x: 6, y: 2 } })
+                .setOrigin(0, .5).setScrollFactor(0).setDepth(90).setInteractive({ useHandCursor: true });
+            chip.on('pointerdown', () => this.keyHandlers.find(([k]) => k === key)?.[1]());
+            actionX += chip.width + 6;
+        }
+        this.coop.onStage = (s) => { if (this.alive) scene.coopAdvance(s.level, !!s.complete); };
+        this.coop.resume();
         this.sync();
         scene.time.delayedCall(1500,()=>this.toast(`SIGNAL CONTRACT: ${CONTRACTS[this.contract].name} — ${CONTRACTS[this.contract].description}`));
-        scene.events.once('shutdown', () => { this.alive = false; this.coop.leave(); this.panelClose?.(); this.music.stop(); scene.input.off('pointerdown',startMusic); scene.input.keyboard?.off('keydown', startMusic); scene.input.keyboard?.off('keydown',archiveKey); for (const [key, fn] of this.keyHandlers)
+        scene.events.once('shutdown', () => { this.alive = false; this.coop.detach();
+            // Restarts and stage changes reopen the Game scene and resume the room; anything else ends co-op.
+            window.setTimeout(() => { if (!scene.game.scene.isActive(SCENES.GAME)) CoopClient.endSession(); }, 400); this.panelClose?.(); this.music.stop(); scene.input.off('pointerdown',startMusic); scene.input.keyboard?.off('keydown', startMusic); scene.input.keyboard?.off('keydown',archiveKey); for (const [key, fn] of this.keyHandlers)
             scene.input.keyboard?.off(`keydown-${key}`, fn); void this.audio?.close().catch(() => { }); });
     }
     private bind(key: string, fn: () => void): void { const handler = (event?: KeyboardEvent) => { if (!event?.repeat && !this.panelClose && this.scene.scene.isActive() && this.scene.player.body.enable && !this.scene.player.dead)
@@ -279,7 +289,7 @@ export class ProtocolSystem {
     private makeRobot(spec: Robot): void { const { x, y } = this.world(spec); const body = this.scene.add.rectangle(x, y, 26, 24, 0x7f405c).setStrokeStyle(2, 0xff8193).setDepth(21); const eye = this.scene.add.rectangle(x + 5, y - 3, 8, 5, 0xffe6a4).setDepth(22); this.robots.push({ spec, body, eye, x, y, hackedUntil: 0, disabled: false, brain:createBrain(), stunUntil:0, index:this.robots.length }); }
     private toast(text: string): void { bus.emit('toast', { text }); }
     private tone(hz: number, duration = .12): void { try {
-        if (this.muted || typeof AudioContext === 'undefined')
+        if (audioPrefs.muted || typeof AudioContext === 'undefined')
             return;
         this.audio ??= new AudioContext();
         if (this.audio.state === 'suspended')
@@ -545,12 +555,12 @@ export class ProtocolSystem {
         const nearby = this.terminals.find(t => this.near(t.x, t.y));
         this.prompt.setText(nearby ? `E / REROUTE ${nearby.spec.bank}  [${nearby.spec.targets.join(' / ')}]` : this.recording ? `RECORDING ${(now - this.recordStart).toFixed(1)} / ${this.maxRecord()}s` : this.replay.length ? 'ECHO ACTIVE' : this.phaseEnabled ? `PHASE ${this.phase ? 'B' : 'A'}` : '');
         this.prompt.setVisible(!!this.prompt.text);
-        this.overlay.setText(`SIGNAL // ${this.scene.levelDef.id}   ${now.toFixed(1)}s   D:${this.stats.deaths}   MEM:${this.stats.secrets}\n${this.assist ? 'ASSIST ON  /  ' : ''}${this.phaseEnabled ? `PHASE ${this.phase ? 'B' : 'A'}  /  ` : ''}${this.scene.levelDef.id === '1-6' ? `${this.planSource} • ${this.plan.profile} • ${this.seed}  /  N new · J set · K apply` : 'E wire · Q echo · F phase · X hack · H hint · M assist'}`);
+        this.overlay.setText(`⏱ ${now.toFixed(1)}s   ✖ ${this.stats.deaths}   ◈ MEM ${this.stats.secrets}${this.phaseEnabled ? `   PHASE ${this.phase ? 'B' : 'A'}` : ''}${this.assist ? '   ASSIST' : ''}${this.scene.levelDef.id === '1-6' ? `   ${this.plan.profile} · seed ${this.seed} · N/J/K` : ''}`);
     }
     private updateBoss(now: number): void { const remaining = ['shield', 'pulse', 'core'].filter(id => !Object.values(this.banks).includes(id)).length; const pos = this.world({ x: 55, y: 10 }); this.bossCore?.clear().fillStyle(remaining ? 0x6b2943 : 0x1e8b72, .9).fillCircle(pos.x, pos.y, 42).lineStyle(3, remaining ? 0xff7182 : color).strokeCircle(pos.x, pos.y, 46 + Math.sin(now * 4) * 3).fillStyle(remaining ? 0xff7182 : color).fillCircle(pos.x, pos.y, 14); this.bossText?.setText(`CORE / ${remaining} SUBSYSTEMS`); if (!this.pulse)
         return; const p = this.scene.player, cycle = now % 5; const danger = remaining > 0 && p.x > 24 * 32 && p.x < 52 * 32 && !this.assist; const round=Math.floor(now/5); if(round!==this.bossCycle){this.bossCycle=round;this.bossLane=this.adaptiveBoss?Math.max(0,Math.min(2,Math.round((p.x/32-31)/7))):(round+this.plan.variant)%3;} const px=(31+this.bossLane*7)*32; this.pulse.setPosition(px, 469).setVisible(danger).setAlpha(cycle > 3.8 ? .85 : .2); if (danger && cycle > 3.8 && cycle < 4.65 && this.intersects(this.pulse) && now > this.cooldown)
         this.harm(); }
-    private toggleMusic(){this.muted=this.music.toggle();this.toast(this.muted?'Audio muted':'Audio enabled');}
+    private toggleMusic(){this.toast(this.music.toggle()?'Audio muted':'Audio enabled');}
     private showPanel(tab:'skills'|'inventory'|'coop'){
         if(this.panelClose)return;
         input.clearTransient();this.scene.scene.pause();
@@ -574,8 +584,12 @@ export class ProtocolSystem {
         // An optional cooperative reward: a live partner or recorded echo holds a plate while you reach a memory.
         if(!this.resonance&&this.plates.length&&this.secrets.some(m=>this.near(m.shape.x,m.shape.y,32))&&this.plates.some(pl=>(peer&&(Math.hypot(peer.x-pl.x,peer.y-pl.y)<24||(peer.echoX!==null&&peer.echoY!==null&&Math.hypot(peer.echoX-pl.x,peer.echoY-pl.y)<24)))||(this.echo.visible&&Math.hypot(this.echo.x-pl.x,this.echo.y-pl.y)<24))){this.resonance=true;if(progression.egg(`resonance-${this.scene.levelDef.id}`)){progression.add('capacitor');this.toast('RESONANCE CACHE: two signals synchronized / shield cell + archive');this.spark(p.x,p.y,0xffd166,30);}}
         this.scan.clear();if(now<this.scanUntil){const radius=260;this.scan.lineStyle(2,0x74f1d1,.45).strokeCircle(p.x,p.y,radius);for(const m of this.secrets)if(!m.done&&this.near(m.shape.x,m.shape.y,radius))this.scan.lineStyle(2,0xffd166,.9).strokeCircle(m.shape.x,m.shape.y,22);for(const t of this.terminals)if(this.near(t.x,t.y,radius))this.scan.lineStyle(2,0x74f1d1,.8).strokeCircle(t.x,t.y,20);}
-        this.expansionHud.setText(`T skills · I bag · O co-op · ; scan  |  XP ${progression.data.xp}  SP ${progression.data.points}  SALV ${progression.data.salvage}  |  ${this.coop.status.slice(0,42)}\nCONTRACT: ${CONTRACTS[this.contract].name} — ${CONTRACTS[this.contract].description}`);
+        this.expansionHud.setText(`XP ${progression.data.xp} · SP ${progression.data.points} · SALV ${progression.data.salvage}   ${this.coop.status.slice(0,30)}   ⚑ ${CONTRACTS[this.contract].name}`);
     }
+    /** True while connected to a co-op room. */
+    get coopActive(): boolean { return this.coop.active; }
+    /** Reached the exit in co-op: tell the room and wait for the partner. */
+    coopFinish(): void { this.coop.send('finish'); this.toast('At the exit. Waiting for your partner…'); this.tone(880); }
     canFinish(): boolean { if (this.spec.boss && ['shield', 'pulse', 'core'].some(id => !Object.values(this.banks).includes(id))) {
         this.toast('Disable all three Core subsystems first.');
         return false;

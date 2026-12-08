@@ -22,3 +22,7 @@ With a configured OpenAI-compatible endpoint, complete Level 5 and show the onli
 
 **3:45–4:00 — Closing**
 “Decodify keeps the original engine but adds a new identity: circuit puzzles, cooperative echoes, phase physics, a programmable boss and replayable challenges.”
+
+## Signal Link expansion demo segment (swap into the existing video, keep total 2–5 min)
+
+Show two independent windows on Echo Chamber: create/join the room with O, hold a plate in one window while the other crosses, and rewire a shared bank. Show T for the four skill branches and unlock Overclock; open I for loot and gear. In Signal Lost, show amber enemy windup, red attack, blue EMP stun, and a hacked robot. Highlight the optional Signal Contract, scanner and one archive. Disconnect the co-op server and show solo recovery, then demonstrate the existing AI director offline fallback. Do not claim full authoritative multiplayer or live LLM if not demonstrated.

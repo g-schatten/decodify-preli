@@ -1,3 +1,4 @@
+import { progression } from '@/expansion/progression';
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
@@ -38,6 +39,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private jumpCutDone = true;
   private invulnUntil = 0;
   private facing = 1;
+  private dashUntil = 0;
+  private dashReady = 0;
+  dash(time: number): boolean {
+    if (!progression.has('dash') || time < this.dashReady || this.dead) return false;
+    this.dashUntil = time + 160; this.dashReady = time + 2500; return true;
+  }
 
   constructor(scene: Phaser.Scene, x: number, y: number, spec: PlayerSpec) {
     super(scene, x, y, spec.texture, spec.anims.idle[0] ?? 0);
@@ -72,15 +79,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
-    this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
-    if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
+    this.coyote = onGround ? (TUNING.coyoteMs + (progression.has('grace') ? 90 : 0)) : Math.max(0, this.coyote - delta);
+    if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs + (progression.has('grace') ? 90 : 0);
     else this.buffer = Math.max(0, this.buffer - delta);
 
     // --- horizontal movement -------------------------------------------
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    const target = dir * TUNING.maxRun;
+    const target = dir * TUNING.maxRun * (progression.has('stride') ? 1.12 : 1);
     const accel = onGround ? (dir !== 0 ? TUNING.runAccel : TUNING.runDecel) : TUNING.airAccel;
-    this.body.setVelocityX(approach(this.body.velocity.x, target, accel * dt));
+    this.body.setVelocityX(time < this.dashUntil ? this.facing * TUNING.maxRun * 1.9 : approach(this.body.velocity.x, target, accel * dt));
 
     if (dir !== 0) {
       this.facing = dir;
@@ -92,7 +99,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     // a chance to spend the press on an air jump instead.
     if (this.buffer > 0) {
       if (this.coyote > 0) {
-        this.body.setVelocityY(-TUNING.jumpVelocity);
+        this.body.setVelocityY(-TUNING.jumpVelocity * (progression.gear('boots') ? 1.08 : 1));
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;

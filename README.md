@@ -4,6 +4,10 @@
 
 Decodify is a puzzle-action platformer built on the official Decode December starter. Players manipulate a corrupted network rather than simply moving through a fixed world. Every sector introduces a different way to alter the environment: route power, record an echo, shift reality, hack enemies and disable the Core. A sixth, optional challenge uses a telemetry-driven director to select validated level variants.
 
+## Signal Link expansion
+
+Added two-player online co-op, a 12-node skill tree, persistent RPG inventory and equipment, tactical enemy AI, hidden archives, scan abilities, resonance rewards, and profile-based Signal Contracts. Press **T** for skills, **I** for inventory, and **O** for co-op inside a stage. See [EXPANSION_GUIDE.md](EXPANSION_GUIDE.md) for the complete feature guide, controls, deployment and co-op limitations. The included Node room server requires no new dependencies; solo play never requires it. To play together, run `npm run coop` alongside Vite, or run `npm run build` then `npm run coop` to serve the production game and API on one port. Choose the same stage 1–5 on both clients and share the room code. Stage 6 remains solo. For your own music, place a licensed MP3 at `public/audio/bgm.mp3` and optionally `public/audio/boss.mp3`; synth remains the fallback.
+
 ## Run locally
 
 Requires Node.js 22.12+ and a modern browser.
@@ -42,13 +46,21 @@ All six maps are represented as JSON data and checked for correct custom device 
 | A/D or arrows | Move |
 | Space/W/Up/Z | Jump (hold for higher jump) |
 | E | Cycle the nearby terminal's available destinations |
-| Q | Start/stop recording; replay an echo (up to six seconds) |
+| Q | Start/stop recording; replay an echo (6s, up to 10s with skill) |
 | F | Switch phase in Reality Breach |
-| X | Hack a robot within range for eight seconds |
+| X | Hack a robot within range for 8s (14s with skill) |
 | H | Request a contextual hint; repeated hints reveal more |
 | M | Toggle assist; prevents custom hazard damage and allows checkpoint recovery |
 | G | Toggle your personal-best ghost, after completing an unassisted run |
-| V | Toggle synth audio |
+| V | Toggle gameplay audio / optional MP3 |
+| T | Skill tree |
+| I | RPG inventory, equipment and shop |
+| O | Create/join/leave a co-op room |
+| Y | Ping partner |
+| Shift | Pulse Dash (requires skill) |
+| C | Blackout EMP (requires skill) |
+| L | Recall (requires skill) |
+| ; | Signal scan |
 | B | Toggle adaptive Core pulse sequence in Level 5 |
 | N | Cycle the seed in Level 6 |
 | J | Enter a shared challenge code, seed or natural-language preference in Level 6 |
@@ -58,7 +70,7 @@ All six maps are represented as JSON data and checked for correct custom device 
 | ~ | Original movement tuning panel |
 | U | Unlock every registered level on level select (judge shortcut) |
 
-New gameplay controls E/Q/F/X/H/M also have clickable HUD actions. Starter touch movement remains available. Echo tutorial: stand directly on the plate, press Q, remain there for a moment, then press Q again. The loop holds the plate as you move away. At bank terminals with multiple choices, the first press may power a lift; press E again to choose the bridge or laser suppression. The HUD labels each bank and its active target.
+New gameplay controls E/Q/F/X/H/M/T/I/O/scan also have clickable HUD actions. Starter touch movement remains available. Echo tutorial: stand directly on the plate, press Q, remain there for a moment, then press Q again. The loop holds the plate as you move away. At bank terminals with multiple choices, the first press may power a lift; press E again to choose the bridge or laser suppression. The HUD labels each bank and its active target.
 
 ## Mechanics and systems
 
@@ -87,7 +99,7 @@ FREELLMAPI_URL=http://localhost:3001
 
 At completion, the director immediately selects an offline configuration and then optionally requests a schema-constrained JSON decision. A valid online response can update the next challenge; invalid responses, missing endpoint, network failures and timeouts leave the offline plan intact. The game loop never waits for an LLM. The bonus HUD identifies its applied plan as Offline, Online AI or Shared code. `J` requests a preference-based challenge, and `K` applies the newest completed plan; the active run is never changed mid-level. `H` immediately shows an offline contextual hint and can optionally request an allowlisted hint selection from the configured model. Stale mentor responses are discarded.
 
-No live endpoint is required to finish the campaign. No external assets or runtime AI credentials are included.
+No live endpoint is required to finish the campaign. No external assets or runtime AI credentials are included. Optional user-supplied music is not bundled.
 
 ## Implementation map
 
@@ -112,3 +124,7 @@ No live endpoint is required to finish the campaign. No external assets or runti
 ## Verification status
 
 See `verification/independent-results.txt` for the checks actually run during implementation: six level schema/reference checks, five logic groups and fifteen seed/variant checks (26 groups total), plus TypeScript syntax/transpilation. The framework-free logic modules passed strict standalone TypeScript checking. The full npm install failed in the build environment with `EAI_AGAIN` for registry.npmjs.org, so the full Phaser typecheck, Vitest suite, production build and browser tests have not been executed here. Run the full check and play all six levels before submission. Live AI and offline-after-disconnect browser behavior also need a real endpoint/browser verification. The demo script is provided; no video has been recorded.
+
+## Expansion verification
+
+See `verification/expansion-results.txt` for the executed network and RPG/AI logic tests. The check gate now also runs `test:coop` and `test:expansion`. No public room server has been deployed and the full browser/build verification remains pending; the included source is not certified submission-ready.

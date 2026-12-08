@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       open: false,
       proxy: {
+        '/coop': { target: env.COOP_SERVER_URL || 'http://localhost:8787', changeOrigin: true },
         // Optional AI track: lets the browser reach a local OpenAI-compatible
         // gateway (FreeLLMAPI) without CORS. The base game never calls it.
         // Set FREELLMAPI_URL in `.env.local` to point at your gateway.

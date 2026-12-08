@@ -16,7 +16,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4317 --strictPort',
+    command: 'npm run build && node server/coop.mjs 4317',
     url: 'http://localhost:4317',
     timeout: 180_000,
     reuseExistingServer: false,

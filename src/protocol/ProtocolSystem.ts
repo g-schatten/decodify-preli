@@ -1,3 +1,10 @@
+import { CONTRACTS, selectContract } from '@/expansion/contracts';
+import { progression, type Item } from '@/expansion/progression';
+import { CoopClient } from '@/expansion/coop';
+import { createBrain, think, type Brain } from '@/expansion/opponents';
+import { openPanel } from '@/expansion/panel';
+import { CampaignMusic } from '@/expansion/music';
+import { input } from '@/systems/InputManager';
 import Phaser from 'phaser';
 import type { GameScene } from '@/scenes/GameScene';
 import { GAME } from '@/config/game';
@@ -28,6 +35,9 @@ type RobotView = {
     y: number;
     hackedUntil: number;
     disabled: boolean;
+    brain: Brain;
+    stunUntil: number;
+    index: number;
 };
 type Marker = {
     spec: Point;
@@ -103,17 +113,59 @@ export class ProtocolSystem {
     private plan = director.plan;
     private planSource = director.source;
     private seed = director.seed;
+    private contract = selectContract(director.plan.profile);
     private phaseEnabled: boolean;
     private pulse: Phaser.GameObjects.Rectangle | null = null;
     private bossText: Phaser.GameObjects.Text | null = null;
     private bossCore: Phaser.GameObjects.Graphics | null = null;
     private alive = true;
+    private coop: CoopClient;
+    private partner: Phaser.GameObjects.Sprite;
+    private partnerEcho: Phaser.GameObjects.Sprite;
+    private partnerLabel: Phaser.GameObjects.Text;
+    private partnerPing: Phaser.GameObjects.Graphics;
+    private expansionHud: Phaser.GameObjects.Text;
+    private panelClose?: () => void;
+    private music: CampaignMusic;
+    private shieldSpent = false;
+    private armorSpent = false;
+    private cellShield = false;
+    private medicSpent = false;
+    private empReady = 0;
+    private recallReady = 0;
+    private eggKeys: string[] = [];
+    private resonance = false;
+    private usedCoop = false;
+    private bossCycle=-1;
+    private bossLane=0;
+    private scan: Phaser.GameObjects.Graphics;
+    private scanUntil = 0;
+    private nextScan = 0;
+    private maxRecord(): number { return progression.has('echo') ? 10 : 6; }
+    private rangeBonus(): number { return (progression.has('range') ? 40 : 0) + (progression.gear('lens') ? 50 : 0); }
+
     private keyHandlers: Array<[
         string,
         () => void
     ]> = [];
     constructor(private scene: GameScene, private spec: Protocol, private harm: () => void) {
         const p = scene.player;
+        this.music = new CampaignMusic(spec.boss);
+        const startMusic = () => this.music.start();
+        scene.input.on('pointerdown', startMusic);
+        scene.input.keyboard?.on('keydown', startMusic);
+        this.partner = scene.add.sprite(0,0,p.texture.key,0).setTint(0xffd166).setAlpha(.85).setDepth(29).setVisible(false);
+        this.partnerEcho = scene.add.sprite(0,0,p.texture.key,0).setTint(0xffd166).setAlpha(.35).setDepth(28).setVisible(false);
+        this.partnerLabel = this.text(0,0,'PARTNER',0xffd166).setDepth(45).setVisible(false);
+        this.partnerPing = scene.add.graphics().setDepth(46);
+        this.scan = scene.add.graphics().setDepth(42);
+        this.coop = new CoopClient(scene.levelDef.id,()=>({x:p.x,y:p.y,flip:p.flipX,frame:Number(p.frame.name)||0,echoX:this.echo?.visible?this.echo.x:null,echoY:this.echo?.visible?this.echo.y:null}),snap=>{
+            if (!this.alive) return;
+            this.usedCoop=true; this.banks={...snap.banks}; this.phase=snap.phase;
+            for(const r of this.robots){const bot=snap.bots[r.index];if(!this.coop.pending('disable',r.index)){const was=r.disabled;r.disabled=!!bot?.disabled;r.body.setVisible(!r.disabled);r.eye.setVisible(!r.disabled);if(r.disabled&&!was)this.robotLoot(r);}if(!this.coop.pending('hack',r.index))r.hackedUntil=this.stats.seconds+Math.max(0,((bot?.hackUntil??0)-snap.serverTime)/1000);if(!this.coop.pending('stun',r.index))r.stunUntil=this.stats.seconds+Math.max(0,((bot?.stunUntil??0)-snap.serverTime)/1000);}
+
+        }, msg=>this.toast(msg));
+        this.expansionHud = scene.add.text(16, GAME.HEIGHT - 52, '', {fontFamily:GAME.MONO,fontSize:'12px',color:'#f8d89a',backgroundColor:'#071523e8',padding:{x:8,y:4}}).setScrollFactor(0).setDepth(91);
         this.checkpoint = { x: p.x, y: p.y };
         this.lastX = p.x;
         this.phaseEnabled = spec.devices.some(d => d.phase !== undefined);
@@ -138,7 +190,7 @@ export class ProtocolSystem {
         for (const pl of spec.plates) {
             const { x, y } = this.world(pl);
             const rect = scene.add.rectangle(x, y + 12, 38, 5, 0x2b8d9b).setDepth(6);
-            this.text(x, y - 15, 'ECHO PLATE', 0x7edaff);
+            this.text(x, y - 15, 'ECHO / PARTNER PLATE', 0x7edaff);
             this.plates.push({ id: pl.id, x, y, rect });
         }
         for (const c of spec.checkpoints)
@@ -191,15 +243,26 @@ export class ProtocolSystem {
             this.adaptiveBoss = !this.adaptiveBoss;
             this.toast(`Adaptive Core pattern ${this.adaptiveBoss ? 'on' : 'off'} / ${this.planSource}`);
         } });
-        this.bind('V', () => { this.muted = !this.muted; this.toast(this.muted ? 'Synth muted' : 'Synth enabled'); });
+        this.bind('V', () => this.toggleMusic());
+        this.bind('T', () => this.showPanel('skills'));
+        this.bind('I', () => this.showPanel('inventory'));
+        this.bind('O', () => this.showPanel('coop'));
+        this.bind('Y', () => { if(this.coop.send('ping')) this.toast('Partner ping sent'); else this.toast('Join a room with O first'); });
+        this.bind('SHIFT', () => { if(p.dash(scene.time.now)){this.spark(p.x,p.y,color,12);this.tone(240,.15);}else this.toast('Pulse Dash: unlock in T, or wait for cooldown'); });
+        this.bind('C', () => { if(!progression.has('emp')) return this.toast('Unlock Blackout in the skill tree'); if(this.stats.seconds < this.empReady)return this.toast('EMP recharging');this.empReady=this.stats.seconds+12;this.emp(); });
+        this.bind('L', () => {if(!progression.has('recall'))return this.toast('Unlock Recall in the skill tree');if(this.stats.seconds<this.recallReady)return this.toast('Recall recharging');this.recallReady=this.stats.seconds+30;this.recoverPosition();this.toast('Recall: returned to checkpoint');});
+        this.bind('SEMICOLON', () => this.signalScan());
+        const archiveKey = (e:KeyboardEvent) => { if(e.repeat||!scene.scene.isActive()||this.panelClose)return;this.eggKeys.push(e.code);if(this.eggKeys.length>10)this.eggKeys.shift();if(this.eggKeys.join(',')==='ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,KeyB,KeyA'&&progression.egg('legacy-30')){this.toast('LEGACY PROTOCOL FOUND — 30 lives? Nice try. Archive +50 XP.');this.spark(p.x,p.y,0xffd166,30);} };
+        scene.input.keyboard?.on('keydown',archiveKey);
         // Pointer controls complement the starter touch movement controls.
-        const actions = [['E', 'WIRE'], ['Q', 'ECHO'], ['F', 'PHASE'], ['X', 'HACK'], ['H', 'HINT'], ['M', 'ASSIST']];
-        actions.forEach(([key, label], i) => scene.add.text(948, 60 + i * 25, `${key} ${label}`, { fontFamily: GAME.MONO, fontSize: '11px', color: '#b5fbe9', backgroundColor: '#071523cc', padding: { x: 6, y: 3 } }).setOrigin(1, 0).setScrollFactor(0).setDepth(90).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.keyHandlers.find(([k]) => k === key)?.[1]()));
+        const actions = [['E', 'WIRE'], ['Q', 'ECHO'], ['F', 'PHASE'], ['X', 'HACK'], ['H', 'HINT'], ['M', 'ASSIST'], ['T','SKILLS'], ['I','BAG'], ['O','CO-OP'], ['SEMICOLON','SCAN']];
+        actions.forEach(([key, label], i) => scene.add.text(948, 60 + i * 25, `${key === 'SEMICOLON' ? ';' : key} ${label}`, { fontFamily: GAME.MONO, fontSize: '11px', color: '#b5fbe9', backgroundColor: '#071523cc', padding: { x: 6, y: 3 } }).setOrigin(1, 0).setScrollFactor(0).setDepth(90).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.keyHandlers.find(([k]) => k === key)?.[1]()));
         this.sync();
-        scene.events.once('shutdown', () => { this.alive = false; for (const [key, fn] of this.keyHandlers)
+        scene.time.delayedCall(1500,()=>this.toast(`SIGNAL CONTRACT: ${CONTRACTS[this.contract].name} — ${CONTRACTS[this.contract].description}`));
+        scene.events.once('shutdown', () => { this.alive = false; this.coop.leave(); this.panelClose?.(); this.music.stop(); scene.input.off('pointerdown',startMusic); scene.input.keyboard?.off('keydown', startMusic); scene.input.keyboard?.off('keydown',archiveKey); for (const [key, fn] of this.keyHandlers)
             scene.input.keyboard?.off(`keydown-${key}`, fn); void this.audio?.close().catch(() => { }); });
     }
-    private bind(key: string, fn: () => void): void { const handler = () => { if (this.scene.scene.isActive() && this.scene.player.body.enable && !this.scene.player.dead)
+    private bind(key: string, fn: () => void): void { const handler = (event?: KeyboardEvent) => { if (!event?.repeat && !this.panelClose && this.scene.scene.isActive() && this.scene.player.body.enable && !this.scene.player.dead)
         fn(); }; this.keyHandlers.push([key, handler]); this.scene.input.keyboard?.on(`keydown-${key}`, handler); }
     private world(p: Point): Point { return this.scene.level.tileToWorld(p.x, p.y); }
     private text(x: number, y: number, text: string, tint: number): Phaser.GameObjects.Text { return this.scene.add.text(x, y, text, { fontFamily: GAME.MONO, fontSize: '11px', color: `#${tint.toString(16).padStart(6, '0')}`, backgroundColor: '#091522cc', padding: { x: 3, y: 2 } }).setOrigin(.5).setDepth(12); }
@@ -213,7 +276,7 @@ export class ProtocolSystem {
         body.checkCollision.left = false;
         body.checkCollision.right = false;
     } this.devices.push({ spec, rect, body, label, active: false, baseY: y }); }
-    private makeRobot(spec: Robot): void { const { x, y } = this.world(spec); const body = this.scene.add.rectangle(x, y, 26, 24, 0x7f405c).setStrokeStyle(2, 0xff8193).setDepth(21); const eye = this.scene.add.rectangle(x + 5, y - 3, 8, 5, 0xffe6a4).setDepth(22); this.robots.push({ spec, body, eye, x, y, hackedUntil: 0, disabled: false }); }
+    private makeRobot(spec: Robot): void { const { x, y } = this.world(spec); const body = this.scene.add.rectangle(x, y, 26, 24, 0x7f405c).setStrokeStyle(2, 0xff8193).setDepth(21); const eye = this.scene.add.rectangle(x + 5, y - 3, 8, 5, 0xffe6a4).setDepth(22); this.robots.push({ spec, body, eye, x, y, hackedUntil: 0, disabled: false, brain:createBrain(), stunUntil:0, index:this.robots.length }); }
     private toast(text: string): void { bus.emit('toast', { text }); }
     private tone(hz: number, duration = .12): void { try {
         if (this.muted || typeof AudioContext === 'undefined')
@@ -253,11 +316,11 @@ export class ProtocolSystem {
                 p.y += y - oldY;
         }
     }
-    private near(x: number, y: number, r = 68): boolean { return Phaser.Math.Distance.Between(this.scene.player.x, this.scene.player.y, x, y) < r; }
+    private near(x: number, y: number, r = 68 + this.rangeBonus()): boolean { return Phaser.Math.Distance.Between(this.scene.player.x, this.scene.player.y, x, y) < r; }
     private rewire(): void { const t = this.terminals.filter(t => this.near(t.x, t.y)).sort((a, b) => Math.abs(a.x - this.scene.player.x) - Math.abs(b.x - this.scene.player.x))[0]; if (!t) {
         this.toast('Move close to a terminal to rewire.');
         return;
-    } const next = route(this.banks, t.spec); this.stats.rewires++; this.toast(`BANK ${t.spec.bank}: ${next.toUpperCase()} powered`); this.tone(660); this.spark(t.x, t.y - 12, color, 12); this.scene.cameras.main.flash(110, 70, 170, 150); this.sync(); }
+    } if(this.coop.active){if(this.coop.send('wire',t.spec.bank)){this.stats.rewires++;this.toast(`Shared bank ${t.spec.bank}: signal sent`);this.tone(660);}return;} const next = route(this.banks, t.spec); this.stats.rewires++; this.toast(`BANK ${t.spec.bank}: ${next.toUpperCase()} powered`); this.tone(660); this.spark(t.x, t.y - 12, color, 12); this.scene.cameras.main.flash(110, 70, 170, 150); this.sync(); }
     private toggleEcho(): void { if (this.recording) {
         if (this.recording.length === 0)
             this.recording.push(this.sample(0));
@@ -273,7 +336,7 @@ export class ProtocolSystem {
         this.recordStart = this.stats.seconds;
         this.echo.setVisible(false);
         this.replay = [];
-        this.toast('Recording echo: Q to deploy (max 6 seconds)');
+        this.toast(`Recording echo: Q to deploy (max ${this.maxRecord()} seconds)`);
         this.tone(440);
     } }
     private shift(): void { if (!this.phaseEnabled) {
@@ -284,11 +347,11 @@ export class ProtocolSystem {
             this.toast('Move clear of the phase barrier first.');
             return;
         }
-    } this.phase = newPhase; this.scene.cameras.main.flash(180, this.phase ? 125 : 30, 70, this.phase ? 220 : 140); this.tone(this.phase ? 380 : 760); this.sync(); }
-    private hack(): void { const r = this.robots.filter(r => !r.disabled && this.near(r.body.x, r.body.y, 130)).sort((a, b) => Math.abs(a.body.x - this.scene.player.x) - Math.abs(b.body.x - this.scene.player.x))[0]; if (!r) {
+    } if(this.coop.active){if(this.coop.send('phase')){this.toast('Shared phase shift requested');if(progression.has('phase'))this.cooldown=this.stats.seconds+1;}return;} this.phase = newPhase; if(progression.has('phase'))this.cooldown=this.stats.seconds+1; this.scene.cameras.main.flash(180, this.phase ? 125 : 30, 70, this.phase ? 220 : 140); this.tone(this.phase ? 380 : 760); this.sync(); }
+    private hack(): void { const r = this.robots.filter(r => !r.disabled && this.near(r.body.x, r.body.y, 130 + (progression.has('range') ? 60 : 0) + (progression.gear('lens') ? 50 : 0))).sort((a, b) => Math.abs(a.body.x - this.scene.player.x) - Math.abs(b.body.x - this.scene.player.x))[0]; if (!r) {
         this.toast('No robot within hack range.');
         return;
-    } r.hackedUntil = this.stats.seconds + 8; this.toast(`${r.spec.kind.toUpperCase()} hacked / 8 seconds`); this.tone(980); }
+    } const duration=progression.has('hack')?14:8; this.coop.send('hack',undefined,r.index,duration); r.hackedUntil = this.stats.seconds + duration; this.toast(`${r.spec.kind.toUpperCase()} hacked / ${duration} seconds`); this.tone(980); }
     private hint(): void { this.stats.hints++; const special = this.spec.plates.length ? 'echo' : this.phaseEnabled ? 'phase' : this.stats.deaths >= 2 ? 'jump' : this.plan.hint; const local = special === 'echo' && !this.spec.plates.length ? 'terminal' : special === 'phase' && !this.phaseEnabled ? 'terminal' : special; this.toast(hints[local]); this.tone(550); const token = ++this.mentorToken; const time = this.stats.seconds; const allowed: ('terminal' | 'echo' | 'phase' | 'jump')[] = ['terminal', 'jump']; if (this.spec.plates.length)
         allowed.push('echo'); if (this.phaseEnabled)
         allowed.push('phase'); void requestMentor({ level: this.scene.levelDef.id, stats: this.stats, banks: this.banks, phase: this.phase }, allowed).then(h => { if (h && this.alive && token === this.mentorToken && this.stats.seconds - time < 4 && this.scene.scene.isActive())
@@ -302,7 +365,7 @@ export class ProtocolSystem {
     private sync(): void {
         const pressed = new Set<string>();
         for (const pl of this.plates) {
-            const on = this.near(pl.x, pl.y, 24) || (this.echo.visible && Phaser.Math.Distance.Between(this.echo.x, this.echo.y, pl.x, pl.y) < 24);
+            const on = this.near(pl.x, pl.y, 24) || this.coop.peers.some(peer=>Math.hypot(peer.x-pl.x,peer.y-pl.y)<24||(peer.echoX!==null&&peer.echoY!==null&&Math.hypot(peer.echoX-pl.x,peer.echoY-pl.y)<24)) || (this.echo.visible && Phaser.Math.Distance.Between(this.echo.x, this.echo.y, pl.x, pl.y) < 24);
             pl.rect.setFillStyle(on ? 0x66f5ca : 0x2b8d9b);
             if (on)
                 pressed.add(pl.id);
@@ -366,7 +429,7 @@ export class ProtocolSystem {
             if (this.recording)
                 this.recording.push(this.sample(now - this.recordStart));
         }
-        if (this.recording && now - this.recordStart >= 6)
+        if (this.recording && now - this.recordStart >= this.maxRecord())
             this.toggleEcho();
         if (this.replay.length) {
             const duration = Math.max(.16, this.replay.length * .08);
@@ -389,6 +452,7 @@ export class ProtocolSystem {
                     this.trail.fillStyle(color, .14 - i * .02).fillCircle(s.x, s.y, 6 - i * .7);
             }
         }
+        this.updateExpansion(now);
         this.moveLifts(now);
         this.sync();
         for (const d of this.devices)
@@ -403,6 +467,7 @@ export class ProtocolSystem {
                 m.label.setText('SAVED');
                 this.checkpoint = { x: m.shape.x, y: m.shape.y - 2 };
                 this.toast('Checkpoint secured');
+                if(progression.has('medic')&&!this.medicSpent&&gameState.restoreLife()){this.medicSpent=true;this.toast('Recovery Loop: +1 life');}
                 this.tone(780);
             }
         }
@@ -413,7 +478,9 @@ export class ProtocolSystem {
                 m.label.setVisible(false);
                 this.stats.secrets++;
                 gameState.addScore(250);
-                this.toast('Memory recovered / +250');
+                const archive = `${this.scene.levelDef.id}:memory:${this.secrets.indexOf(m)}`;
+                if(progression.reward(archive,45,3)){progression.add('repair');if(this.secrets.indexOf(m)>0){progression.egg('archive-'+archive);if(this.scene.levelDef.id==='1-1')this.scene.time.delayedCall(2000,()=>this.toast('Archive 1986: up up down down left right left right B A'));}}
+                this.toast('Memory recovered / +250 · archive loot on first discovery');
                 this.tone(1100);
                 this.spark(m.shape.x, m.shape.y, 0xffc87c, 14);
             }
@@ -425,30 +492,36 @@ export class ProtocolSystem {
             const asleep = r.spec.kind === 'stalker' && this.phase === 0;
             const shielded = r.spec.link && this.devices.find(d => d.spec.id === r.spec.link)?.active;
             const mimic = r.spec.kind === 'mimic' ? this.track[Math.max(0, this.track.length - 18)] : null;
-            const x = mimic ? Phaser.Math.Clamp(mimic.x, r.x - 90, r.x + 90) : r.x + Math.sin(now * (r.spec.kind === 'sentinel' ? 1.5 : 2)) * 45;
-            const y = r.y + (r.spec.kind === 'drone' ? Math.sin(now * 3) * 18 - 14 : 0);
-            r.body.setPosition(x, y).setVisible(!asleep).setFillStyle(friendly ? 0x207f6d : shielded ? 0x8e5caa : 0x7f405c).setStrokeStyle(2, friendly ? color : 0xff8193);
-            r.eye.setPosition(x + 5, y - 3).setVisible(!asleep);
+            const stunned = r.stunUntil > now;
+            const goalX = mimic ? mimic.x : p.x;
+            const canMove = (dir:number) => {const ahead=r.body.x+dir*20;const blocked=this.devices.some(d=>d.active&&d.spec.kind==='gate'&&Math.abs(ahead-d.rect.x)<d.rect.width/2+9&&Math.abs(r.y-d.rect.y)<d.rect.height/2+12);return !blocked&&(r.spec.kind==='drone'||(this.scene.level.isSolidAt(ahead,r.y+19)&&!this.scene.level.isSolidAt(ahead,r.y)));};
+            const decision = think(r.brain,{now,x:r.body.x,anchor:r.x,playerX:goalX,playerY:p.y,y:r.y,playerVX:p.body.velocity.x,deaths:this.stats.deaths,kind:r.spec.kind,friendly,stunned,groundLeft:canMove(-1),groundRight:canMove(1),dt});
+            const x=decision.x, y=r.y+(r.spec.kind==='drone'?Math.sin(now*3)*18-14:0);
+            const tint = friendly?0x207f6d:stunned?0x415b91:decision.mode==='windup'?0xe7a049:decision.mode==='strike'?0xc53d49:shielded?0x8e5caa:0x7f405c;
+            r.body.setPosition(x,y).setVisible(!asleep).setFillStyle(tint).setStrokeStyle(decision.mode==='windup'?3:2,friendly?color:decision.mode==='windup'?0xffdf88:0xff8193);
+            r.eye.setPosition(x+5*(r.brain.direction||1),y-3).setVisible(!asleep).setFillStyle(stunned?0x8ad3ff:decision.mode==='windup'?0xffffff:0xffe6a4);
             if (friendly) {
                 for (const other of this.robots)
                     if (other !== r && !other.disabled && Phaser.Math.Distance.Between(x, y, other.body.x, other.body.y) < 45) {
-                        other.disabled = true;
+                        other.disabled = true; this.coop.send('disable',undefined,other.index);
                         other.body.setVisible(false);
                         other.eye.setVisible(false);
                         gameState.addScore(100);
+                        this.robotLoot(other);
                     }
             }
-            else if (!asleep && this.near(x, y, 24) && now > this.cooldown) {
+            else if (!asleep && !stunned && this.near(x, y, 24) && now > this.cooldown) {
                 if (p.body.velocity.y > 40 && p.y < y - 9 && !shielded) {
-                    r.disabled = true;
+                    r.disabled = true; this.coop.send('disable',undefined,r.index);
                     r.body.setVisible(false);
                     r.eye.setVisible(false);
                     p.bounce();
                     gameState.addScore(150);
+                    this.robotLoot(r);
                     this.tone(300);
                     this.scene.cameras.main.shake(90, .004);
                 }
-                else if (!this.assist) {
+                else if (!this.assist && decision.danger) {
                     this.harm();
                     return;
                 }
@@ -464,26 +537,52 @@ export class ProtocolSystem {
             this.maxX = p.x;
             this.lastProgress = now;
         }
-        if (now - this.lastTone > (this.spec.boss ? .44 : .72)) {
+        if (!this.music.active && now - this.lastTone > (this.spec.boss ? .44 : .72)) {
             this.lastTone = now;
             const sequence = this.spec.boss ? [98, 98, 147, 110, 98, 196, 147, 110] : this.phase ? [147, 220, 294, 247, 147, 196, 220, 165] : [196, 294, 330, 392, 294, 330, 247, 294];
             this.tone(sequence[this.musicStep++ % sequence.length], .18);
         }
         const nearby = this.terminals.find(t => this.near(t.x, t.y));
-        this.prompt.setText(nearby ? `E / REROUTE ${nearby.spec.bank}  [${nearby.spec.targets.join(' / ')}]` : this.recording ? `RECORDING ${(now - this.recordStart).toFixed(1)} / 6s` : this.replay.length ? 'ECHO ACTIVE' : this.phaseEnabled ? `PHASE ${this.phase ? 'B' : 'A'}` : '');
+        this.prompt.setText(nearby ? `E / REROUTE ${nearby.spec.bank}  [${nearby.spec.targets.join(' / ')}]` : this.recording ? `RECORDING ${(now - this.recordStart).toFixed(1)} / ${this.maxRecord()}s` : this.replay.length ? 'ECHO ACTIVE' : this.phaseEnabled ? `PHASE ${this.phase ? 'B' : 'A'}` : '');
         this.prompt.setVisible(!!this.prompt.text);
         this.overlay.setText(`SIGNAL // ${this.scene.levelDef.id}   ${now.toFixed(1)}s   D:${this.stats.deaths}   MEM:${this.stats.secrets}\n${this.assist ? 'ASSIST ON  /  ' : ''}${this.phaseEnabled ? `PHASE ${this.phase ? 'B' : 'A'}  /  ` : ''}${this.scene.levelDef.id === '1-6' ? `${this.planSource} • ${this.plan.profile} • ${this.seed}  /  N new · J set · K apply` : 'E wire · Q echo · F phase · X hack · H hint · M assist'}`);
     }
     private updateBoss(now: number): void { const remaining = ['shield', 'pulse', 'core'].filter(id => !Object.values(this.banks).includes(id)).length; const pos = this.world({ x: 55, y: 10 }); this.bossCore?.clear().fillStyle(remaining ? 0x6b2943 : 0x1e8b72, .9).fillCircle(pos.x, pos.y, 42).lineStyle(3, remaining ? 0xff7182 : color).strokeCircle(pos.x, pos.y, 46 + Math.sin(now * 4) * 3).fillStyle(remaining ? 0xff7182 : color).fillCircle(pos.x, pos.y, 14); this.bossText?.setText(`CORE / ${remaining} SUBSYSTEMS`); if (!this.pulse)
-        return; const p = this.scene.player, cycle = now % 5; const danger = remaining > 0 && p.x > 24 * 32 && p.x < 52 * 32 && !this.assist; const lane = (Math.floor(now / 5) + (this.adaptiveBoss ? this.plan.variant : 0)) % 3; const px = (31 + lane * 7) * 32; this.pulse.setPosition(px, 469).setVisible(danger).setAlpha(cycle > 3.8 ? .85 : .2); if (danger && cycle > 3.8 && cycle < 4.65 && this.intersects(this.pulse) && now > this.cooldown)
+        return; const p = this.scene.player, cycle = now % 5; const danger = remaining > 0 && p.x > 24 * 32 && p.x < 52 * 32 && !this.assist; const round=Math.floor(now/5); if(round!==this.bossCycle){this.bossCycle=round;this.bossLane=this.adaptiveBoss?Math.max(0,Math.min(2,Math.round((p.x/32-31)/7))):(round+this.plan.variant)%3;} const px=(31+this.bossLane*7)*32; this.pulse.setPosition(px, 469).setVisible(danger).setAlpha(cycle > 3.8 ? .85 : .2); if (danger && cycle > 3.8 && cycle < 4.65 && this.intersects(this.pulse) && now > this.cooldown)
         this.harm(); }
+    private toggleMusic(){this.muted=this.music.toggle();this.toast(this.muted?'Audio muted':'Audio enabled');}
+    private showPanel(tab:'skills'|'inventory'|'coop'){
+        if(this.panelClose)return;
+        input.clearTransient();this.scene.scene.pause();
+        this.panelClose=openPanel(tab,{level:this.scene.levelDef.id,use:item=>this.useItem(item),join:code=>this.coop.join(code,this.banks,this.phase),leave:()=>this.coop.leave(),status:()=>this.coop.status,code:()=>this.coop.snapshot?.code??'',music:()=>this.toggleMusic(),close:()=>{this.panelClose=undefined;input.clearTransient();if(this.alive)this.scene.scene.resume();}});
+    }
+    private useItem(item:Item):boolean {
+        if(item==='repair'){if(gameState.lives>=3||gameState.lives<=0||!progression.consume(item))return false;gameState.restoreLife();return true;}
+        if(item==='capacitor'){if(this.cellShield||!progression.consume(item))return false;this.cellShield=true;return true;}
+        if(item==='pulse'){if(!progression.consume(item))return false;this.emp();return true;}return false;
+    }
+    private emp(){let hits=0;for(const r of this.robots)if(!r.disabled&&this.near(r.body.x,r.body.y,180)){r.stunUntil=this.stats.seconds+4;this.coop.send('stun',undefined,r.index);hits++;}this.toast(`EMP: ${hits} robot(s) disabled for 4s`);this.spark(this.scene.player.x,this.scene.player.y,0x99eaff,24);this.tone(190,.25);}
+    private recoverPosition(){const p=this.scene.player;this.cooldown=this.stats.seconds+1.4;p.body.reset(this.checkpoint.x,this.checkpoint.y);p.setPosition(this.checkpoint.x,this.checkpoint.y);p.body.setVelocity(0,0);}
+    private robotLoot(r:RobotView){const id=`${this.scene.levelDef.id}:robot:${r.index}`;if(progression.reward(id,20,progression.has('salvage')?3:2)){if(r.index%3===0)progression.add('pulse');this.toast('Robot salvage recovered');}}
+    private signalScan(){if(this.stats.seconds<this.nextScan){this.toast('Scanner recharging');return;}this.nextScan=this.stats.seconds+8;this.scanUntil=this.stats.seconds+3;this.toast('Signal scan: nearby memories and devices revealed');this.tone(720);}
+    private updateExpansion(now:number){
+        const p=this.scene.player,peer=this.coop.peers.find(x=>x.x>=0);
+        this.partnerPing.clear();
+        if(peer){const jump=!this.partner.visible||Math.hypot(this.partner.x-peer.x,this.partner.y-peer.y)>200;this.partner.setPosition(jump?peer.x:Phaser.Math.Linear(this.partner.x,peer.x,.35),jump?peer.y:Phaser.Math.Linear(this.partner.y,peer.y,.35)).setFlipX(peer.flip).setFrame(peer.frame).setVisible(true);this.partnerLabel.setPosition(this.partner.x,this.partner.y-24).setVisible(true);if(Date.now()-peer.ping<2500)this.partnerPing.lineStyle(2,0xffd166,.85).strokeCircle(peer.x,peer.y,18+Math.sin(now*8)*5);
+        }else{this.partner.setVisible(false);this.partnerLabel.setVisible(false);}
+        if(peer&&peer.echoX!==null&&peer.echoY!==null)this.partnerEcho.setPosition(peer.echoX,peer.echoY).setVisible(true);else this.partnerEcho.setVisible(false);
+        // An optional cooperative reward: a live partner or recorded echo holds a plate while you reach a memory.
+        if(!this.resonance&&this.plates.length&&this.secrets.some(m=>this.near(m.shape.x,m.shape.y,32))&&this.plates.some(pl=>(peer&&(Math.hypot(peer.x-pl.x,peer.y-pl.y)<24||(peer.echoX!==null&&peer.echoY!==null&&Math.hypot(peer.echoX-pl.x,peer.echoY-pl.y)<24)))||(this.echo.visible&&Math.hypot(this.echo.x-pl.x,this.echo.y-pl.y)<24))){this.resonance=true;if(progression.egg(`resonance-${this.scene.levelDef.id}`)){progression.add('capacitor');this.toast('RESONANCE CACHE: two signals synchronized / shield cell + archive');this.spark(p.x,p.y,0xffd166,30);}}
+        this.scan.clear();if(now<this.scanUntil){const radius=260;this.scan.lineStyle(2,0x74f1d1,.45).strokeCircle(p.x,p.y,radius);for(const m of this.secrets)if(!m.done&&this.near(m.shape.x,m.shape.y,radius))this.scan.lineStyle(2,0xffd166,.9).strokeCircle(m.shape.x,m.shape.y,22);for(const t of this.terminals)if(this.near(t.x,t.y,radius))this.scan.lineStyle(2,0x74f1d1,.8).strokeCircle(t.x,t.y,20);}
+        this.expansionHud.setText(`T skills · I bag · O co-op · ; scan  |  XP ${progression.data.xp}  SP ${progression.data.points}  SALV ${progression.data.salvage}  |  ${this.coop.status.slice(0,42)}\nCONTRACT: ${CONTRACTS[this.contract].name} — ${CONTRACTS[this.contract].description}`);
+    }
     canFinish(): boolean { if (this.spec.boss && ['shield', 'pulse', 'core'].some(id => !Object.values(this.banks).includes(id))) {
         this.toast('Disable all three Core subsystems first.');
         return false;
     } return true; }
-    respawn(): boolean { this.stats.deaths++; if (!this.assist && !gameState.loseLife())
+    respawn(): boolean { const falling=this.scene.player.y>this.scene.level.heightPx+120;if(!falling){if(this.stats.seconds<this.cooldown)return true;if(this.cellShield||(progression.has('shield')&&!this.shieldSpent)||(progression.gear('armor')&&!this.armorSpent)){if(this.cellShield)this.cellShield=false;else if(progression.has('shield')&&!this.shieldSpent)this.shieldSpent=true;else this.armorSpent=true;this.cooldown=this.stats.seconds+1.5;this.toast('Shield absorbed the hit');this.tone(950);return true;}} this.stats.deaths++; if (!this.assist && !gameState.loseLife())
         return false; this.cooldown = this.stats.seconds + 1.4; this.scene.player.body.reset(this.checkpoint.x, this.checkpoint.y); this.scene.player.setPosition(this.checkpoint.x, this.checkpoint.y); this.scene.player.body.setVelocity(0, 0); this.scene.cameras.main.shake(110, .006); this.toast('Recovered at checkpoint'); this.tone(100, .2); return true; }
-    finish(): Telemetry { if (!this.usedAssist && (!this.best || this.stats.seconds < this.best.seconds))
+    finish(): Telemetry { if(!this.usedAssist&&CONTRACTS[this.contract].check(this.stats))progression.reward(`${this.scene.levelDef.id}:contract:${this.contract}`,60,3); progression.reward(`${this.scene.levelDef.id}:clear`,120,5); if(this.stats.deaths===0&&!this.usedAssist)progression.reward(`${this.scene.levelDef.id}:perfect`,40,2); if (!this.usedAssist && !this.usedCoop && (!this.best || this.stats.seconds < this.best.seconds))
         storageSet(`decodify.protocol.best.${this.scene.levelDef.id}`, { seconds: this.stats.seconds, track: this.track }); const achievements = storageGet<string[]>('decodify.protocol.achievements') ?? []; if (this.stats.deaths === 0 && !this.usedAssist && !achievements.includes('DEATHLESS'))
         achievements.push('DEATHLESS'); if (this.stats.secrets && !achievements.includes('ARCHIVIST'))
         achievements.push('ARCHIVIST'); if (grade(this.stats) === 'S' && !this.usedAssist && !achievements.includes('SIGNAL MASTER'))

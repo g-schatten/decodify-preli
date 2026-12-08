@@ -7,6 +7,8 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm run coop
     healthCheckPath: /
+    # Deploy only commits whose GitHub checks (the CI workflow) passed.
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_VERSION
         value: 22.12.0

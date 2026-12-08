@@ -56,6 +56,8 @@ export class PauseScene extends Phaser.Scene {
   }
 
   private resume(): void {
+    // A jump pressed while paused must not fire on the first resumed frame.
+    input.clearTransient();
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }
@@ -65,7 +67,7 @@ export class PauseScene extends Phaser.Scene {
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId });
+    manager.start(SCENES.GAME, { levelId: this.levelId, retry: true });
   }
 
   private quit(): void {

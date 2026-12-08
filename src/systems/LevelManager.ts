@@ -56,6 +56,8 @@ export class LevelManager {
     this.spawnObjects();
 
     this.scene.physics.world.setBounds(0, 0, this.widthPx, this.heightPx);
+    // Walls on the left and right only: open top for high jumps, open bottom for pits.
+    this.scene.physics.world.setBoundsCollision(true, true, false, false);
   }
 
   /** Tile coordinates -> centre of that tile, in pixels. */
@@ -164,7 +166,7 @@ export class LevelManager {
       if (!object) continue;
       this.spawned.push(object);
 
-      if (spec.type === 'goal') this.goal = object as Goal;
+      if (spec.type === 'goal' && !this.goal) this.goal = object as Goal;
     }
   }
 }

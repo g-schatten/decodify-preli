@@ -14,6 +14,8 @@ class GameState {
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
   currentLevelId = '';
+  /** Run counters when the current level was entered; a retry rolls back to these. */
+  private levelStart = { coins: 0, score: 0 };
 
   startRun(levelId: string): void {
     this.lives = 3;
@@ -26,6 +28,24 @@ class GameState {
   startLevel(levelId: string): void {
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    this.levelStart = { coins: this.coins, score: this.score };
+  }
+
+  /**
+   * Retry the current level after a death or restart. Coins and score earned
+   * in the failed attempt are rolled back, so restarting can't farm score.
+   */
+  retryLevel(): void {
+    this.coins = this.levelStart.coins;
+    this.score = this.levelStart.score;
+    this.levelCoins = 0;
+    bus.emit('coins:changed', { coins: this.coins });
+    bus.emit('score:changed', { score: this.score });
+  }
+
+  /** Score earned in the current level only (saved as the level best). */
+  get levelScore(): number {
+    return this.score - this.levelStart.score;
   }
 
   addCoin(): void {
@@ -53,6 +73,7 @@ class GameState {
     this.score = 0;
     this.levelCoins = 0;
     this.currentLevelId = '';
+    this.levelStart = { coins: 0, score: 0 };
   }
 }
 

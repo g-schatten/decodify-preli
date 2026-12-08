@@ -50,7 +50,13 @@ export function createEntity(
     );
     return null;
   }
-  return factory(scene, spec);
+  try {
+    return factory(scene, spec);
+  } catch (error) {
+    // A bad field in level JSON should drop that object, not the whole level.
+    console.warn(`[registry] Could not create "${spec.type}" at ${spec.x},${spec.y}:`, error);
+    return null;
+  }
 }
 
 /** Tests only. */

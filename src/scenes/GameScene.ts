@@ -31,6 +31,8 @@ export interface WorldGroups {
 
 interface GameSceneData {
   levelId?: string;
+  /** True when restarting the same level (death, `R`): rolls back the attempt's pickups. */
+  retry?: boolean;
 }
 
 /**
@@ -68,7 +70,8 @@ export class GameScene extends Phaser.Scene {
     this.finished = false;
     this.dying = false;
     this.platformPrev.clear();
-    gameState.startLevel(def.id);
+    if (data.retry && gameState.currentLevelId === def.id) gameState.retryLevel();
+    else gameState.startLevel(def.id);
     input.clearTransient();
 
     this.physics.world.gravity.y = TUNING.gravity;
@@ -109,7 +112,12 @@ export class GameScene extends Phaser.Scene {
 
     this.bindKeys();
 
+    // Losing window focus mid-jump is a cheap death; pause instead.
+    const onBlur = () => this.pauseGame();
+    this.game.events.on(Phaser.Core.Events.BLUR, onBlur);
+
     this.events.once('shutdown', () => {
+      this.game.events.off(Phaser.Core.Events.BLUR, onBlur);
       this.scene.stop(SCENES.HUD);
       this.tuning?.destroy();
       this.tuning = undefined;
@@ -181,7 +189,8 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
     this.input.keyboard?.on('keydown-P', () => this.pauseGame());
     this.input.keyboard?.on('keydown-R', () => {
-      if (!this.finished) this.scene.restart({ levelId: this.levelDef.id });
+      if (!this.finished && !this.dying)
+        this.scene.restart({ levelId: this.levelDef.id, retry: true });
     });
     this.input.keyboard?.on('keydown-BACKTICK', () => {
       if (!this.tuning) this.tuning = new TuningPanel(this);
@@ -198,7 +207,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handleEnemy(enemy: Enemy): void {
-    if (!enemy.alive) return;
+    if (!enemy.alive || this.dying || this.finished) return;
 
     const player = this.player;
     const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
@@ -237,13 +246,16 @@ export class GameScene extends Phaser.Scene {
     this.cameras.main.shake(140, 0.009);
 
     this.time.delayedCall(780, () => {
-      if (alive) this.scene.restart({ levelId: this.levelDef.id });
+      if (alive) this.scene.restart({ levelId: this.levelDef.id, retry: true });
       else this.gameOver();
     });
   }
 
   private gameOver(): void {
     if (this.finished) return;
+    // Lock input and the goal for the game-over delay: 0 lives means no more play.
+    this.dying = true;
+    this.player.kill();
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 
@@ -256,7 +268,7 @@ export class GameScene extends Phaser.Scene {
 
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
-      score: gameState.score,
+      score: gameState.levelScore,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -293,8 +305,11 @@ export class GameScene extends Phaser.Scene {
 
   private pauseGame(): void {
     if (this.finished || this.dying) return;
+    if (!this.scene.isActive()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
+    // The HUD is brought to top on level start; the overlay must sit above it.
+    this.scene.bringToTop(SCENES.PAUSE);
   }
 
   /* -------------------------------------------------------- platform ride */

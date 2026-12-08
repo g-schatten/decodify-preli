@@ -2,6 +2,10 @@
 
 **Rewire the world. Restore the signal.**
 
+**Play it live:** https://decodify-k7nz.onrender.com · Team **TeraFlops**
+
+> Hosted on Render's free tier: the first load after it has been idle can take about 30 seconds.
+
 Decodify is a puzzle-action platformer built on the official Decode December starter. Players manipulate a corrupted network rather than simply moving through a fixed world. Every sector introduces a different way to alter the environment: route power, record an echo, shift reality, hack enemies and disable the Core. A sixth, optional challenge uses a telemetry-driven director to select validated level variants.
 
 ## Signal Link expansion
